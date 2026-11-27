@@ -18,4 +18,13 @@ export class Profissional {
     nullable: true,
   })
   registroProfissional: string | null;
+
+  @Column({ name: 'fila_pausada', type: 'boolean', default: false })
+  filaPausada: boolean;
+
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  consultorio: string | null;
+
+  @Column({ name: 'tempo_medio_minutos', type: 'integer', default: 15 })
+  tempoMedioMinutos: number;
 }
