@@ -267,35 +267,13 @@ export default function Fila() {
             />
           </div>
 
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              onClick={() => navigate("/consulta/nova")}
-            >
+            <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={() => navigate("/consulta/nova")}
+          >
               + Nova consulta
             </Button>
-
-            <div className="relative">
-              <Button
-                variant="brand"
-                onClick={() => navigate("/saidas")}
-                aria-label={
-                  SOLICITACOES_PENDENTES_MOCK > 0
-                    ? `Solicitações de saída, ${SOLICITACOES_PENDENTES_MOCK} pendentes`
-                    : "Solicitações de saída"
-                }
-              >
-                Solicitações de saída
-              </Button>
-              {SOLICITACOES_PENDENTES_MOCK > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white"
-                >
-                  {SOLICITACOES_PENDENTES_MOCK}
-                </span>
-              )}
-            </div>
           </div>
         </div>
 
