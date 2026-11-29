@@ -54,9 +54,16 @@ export default function Fila() {
   }, []);
   useEffect(() => {
     const apiUrl = import.meta.env.VITE_API_URL;
-    if (!apiUrl) return;
+    if (!apiUrl) {
+      console.error("Variável de ambiente VITE_API_URL não configurada.");
+      return;
+    }
 
-    fetch(`${apiUrl}/fila`, {
+    const controller = new AbortController();
+    const baseUrl = apiUrl.replace(/\/+$/, "");
+
+    fetch(`${baseUrl}/fila`, {
+      signal: controller.signal,
       headers: {
         Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
       },
@@ -70,7 +77,14 @@ export default function Fila() {
           setFilas(dados);
         }
       })
-      .catch((erro) => console.error("Erro ao carregar a fila:", erro));
+      .catch((erro) => {
+        if (erro.name !== "AbortError") {
+          console.error("Erro ao carregar a fila:", erro);
+          setMensagemAviso("Não foi possível carregar os dados da fila.");
+        }
+      });
+
+    return () => controller.abort();
   }, []);
   useEffect(() => {
     if (!mensagemAviso) return;
