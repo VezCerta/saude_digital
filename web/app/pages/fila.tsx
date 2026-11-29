@@ -56,6 +56,7 @@ export default function Fila() {
     const apiUrl = import.meta.env.VITE_API_URL;
     if (!apiUrl) {
       console.error("Variável de ambiente VITE_API_URL não configurada.");
+      setMensagemAviso("Configuração da API ausente. Contate o suporte.");
       return;
     }
 
@@ -75,13 +76,15 @@ export default function Fila() {
       .then((dados) => {
         if (Array.isArray(dados)) {
           setFilas(dados);
+        } else {
+          console.error("Formato inesperado na resposta da API:", dados);
+          setMensagemAviso("Erro ao processar dados da fila.");
         }
       })
-      .catch((erro) => {
-        if (erro.name !== "AbortError") {
-          console.error("Erro ao carregar a fila:", erro);
-          setMensagemAviso("Não foi possível carregar os dados da fila.");
-        }
+      .catch((erro: unknown) => {
+        if (erro instanceof Error && erro.name === "AbortError") return;
+        console.error("Erro ao carregar a fila:", erro);
+        setMensagemAviso("Não foi possível carregar os dados da fila.");
       });
 
     return () => controller.abort();
