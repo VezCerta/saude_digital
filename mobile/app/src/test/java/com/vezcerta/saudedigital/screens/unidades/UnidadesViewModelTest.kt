@@ -39,7 +39,7 @@ class UnidadesViewModelTest {
         assertEquals("Quixadá-CE", unidade.cidade)
         assertEquals("Rua Epitácio Pessoa, 1111", unidade.ruaENumero)
         assertEquals("Centro", unidade.bairro)
-        assertEquals(-4.968644558143433, unidade.latitude, 1e-9)
-        assertEquals(-39.01317093062767, unidade.longitude, 1e-9)
+        assertEquals(-5.199216261062459, unidade.latitude, 1e-9)
+        assertEquals(-39.29487487356034, unidade.longitude, 1e-9)
     }
 }

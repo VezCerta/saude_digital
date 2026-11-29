@@ -8,13 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -24,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -32,14 +30,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.android.gms.maps.model.CameraPosition
-import com.google.android.gms.maps.model.LatLng
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapUiSettings
-import com.google.maps.android.compose.Marker
-import com.google.maps.android.compose.rememberCameraPositionState
-import com.google.maps.android.compose.rememberMarkerState
 import com.vezcerta.saudedigital.NavigationTab
 import com.vezcerta.saudedigital.R
 import com.vezcerta.saudedigital.ThemeBlue
@@ -122,7 +112,7 @@ fun UnidadesContent(
                 modifier = modifier
                     .fillMaxSize()
                     .background(Color(0xFFF8FAFC))
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp),
             ) {
                 Text(
                     text = unidade.nome,
@@ -132,72 +122,35 @@ fun UnidadesContent(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 16.dp, bottom = 20.dp)
+                        .padding(top = 16.dp, bottom = 20.dp),
                 )
 
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(250.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    if (LocalInspectionMode.current) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(0xFFE2E8F0)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "Mapa: ${unidade.nome}",
-                                color = Color(0xFF475569),
-                                fontSize = 14.sp,
-                            )
-                        }
-                    } else {
-                        val ubsLocation = LatLng(unidade.latitude, unidade.longitude)
-                        val cameraPositionState = rememberCameraPositionState {
-                            position = CameraPosition.fromLatLngZoom(ubsLocation, 17f)
-                        }
-
-                        val pointLocation = rememberMarkerState(position = ubsLocation)
-
-                        GoogleMap(
-                            modifier = Modifier.fillMaxSize(),
-                            cameraPositionState = cameraPositionState,
-                            properties = MapProperties(isTrafficEnabled = false),
-                            uiSettings = MapUiSettings(zoomControlsEnabled = false)
-                        ) {
-                            Marker(
-                                state = pointLocation,
-                                title = unidade.nome
-                            )
-                        }
-                    }
-                }
+                OfflineMapCard(
+                    latitude = unidade.latitude,
+                    longitude = unidade.longitude,
+                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(top = 24.dp, bottom = 16.dp)
+                    modifier = Modifier.padding(top = 24.dp, bottom = 16.dp),
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.location),
                         contentDescription = "Localização",
                         tint = Color(0xFF0F172A),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(24.dp),
                     )
                     Text(
                         text = "Localização",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A)
+                        color = Color(0xFF0F172A),
                     )
                 }
 
                 InfoTable(
-                    items = dadosLocalizacao
+                    items = dadosLocalizacao,
                 )
             }
         }
@@ -213,9 +166,9 @@ fun UnidadesScreenPreview() {
             bottomBar = {
                 BottomNavigationBar(
                     selectedTab = NavigationTab.UNIDADES,
-                    onTabSelected = {}
+                    onTabSelected = {},
                 )
-            }
+            },
         ) { innerPadding ->
             UnidadesContent(
                 uiState = UnidadesUiState.Success(
@@ -224,11 +177,11 @@ fun UnidadesScreenPreview() {
                         cidade = "Quixadá-CE",
                         ruaENumero = "Rua Epitácio Pessoa, 1111",
                         bairro = "Centro",
-                        latitude = -4.968644558143433,
-                        longitude = -39.01317093062767,
+                        latitude = -5.199216261062459,
+                        longitude = -39.29487487356034,
                     )
                 ),
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier.padding(innerPadding),
             )
         }
     }

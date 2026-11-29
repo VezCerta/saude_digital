@@ -34,6 +34,11 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging {
+        resources {
+            excludes += "META-INF/INDEX.LIST"
+        }
+    }
 }
 
 dependencies {
@@ -51,14 +56,14 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.material3)
-    implementation(libs.play.services.maps)
-    implementation(libs.maps.compose)
+    implementation(libs.maplibre.android)
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
-    testImplementation(libs.junit)
     implementation(libs.ktor.client.contentNegotiation)
     implementation(libs.ktor.serialization.jackson)
+    implementation(libs.logback.classic)
+    implementation(libs.osmdroid.android)
+    testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

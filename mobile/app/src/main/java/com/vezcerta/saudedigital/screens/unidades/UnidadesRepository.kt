@@ -13,8 +13,8 @@ class UnidadesRepositoryImpl : UnidadesRepository {
             cidade = "Quixadá-CE",
             ruaENumero = "Rua Epitácio Pessoa, 1111",
             bairro = "Centro",
-            latitude = -4.968644558143433,
-            longitude = -39.01317093062767,
+            latitude = -5.199216261062459,
+            longitude = -39.29487487356034,
         )
     }
 }

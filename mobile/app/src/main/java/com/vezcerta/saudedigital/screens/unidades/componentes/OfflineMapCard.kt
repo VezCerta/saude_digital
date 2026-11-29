@@ -151,40 +151,44 @@ private fun rememberOfflineMapView(
 }
 
 private fun carregarMapaRaw(context: Context): File {
-    val arquivoDestino = File(context.filesDir, MBTILES_FILE_NAME)
-    if (!arquivoDestino.exists() || arquivoDestino.length() == 0L) {
+    val destino = File(context.filesDir, MBTILES_FILE_NAME)
+    if (!destino.exists() || destino.length() == 0L) {
         context.resources.openRawResource(R.raw.cidade).use { input ->
-            arquivoDestino.outputStream().use { output ->
+            destino.outputStream().use { output ->
                 input.copyTo(output)
             }
         }
     }
-    return arquivoDestino
+    return destino
 }
 
 private fun carregarEstiloOffline(context: Context, mbtilesPath: String): String {
-    val template = context.resources
+    return context.resources
         .openRawResource(R.raw.mapa_offline_style)
         .bufferedReader()
         .use { it.readText() }
-    return template.replace(MBTILES_PATH_PLACEHOLDER, mbtilesPath)
+        .replace(MBTILES_PATH_PLACEHOLDER, mbtilesPath)
 }
 
-private fun Style.adicionarMarcador(
-    context: Context,
-    latitude: Double,
-    longitude: Double,
-) {
-    val pinBitmap = checkNotNull(ContextCompat.getDrawable(context, R.drawable.ic_map_pin))
-        .toBitmap()
-    addImage(MARKER_IMAGE_ID, pinBitmap)
-    addSource(GeoJsonSource(MARKER_SOURCE_ID, Point.fromLngLat(longitude, latitude)))
-    addLayer(
-        SymbolLayer(MARKER_LAYER_ID, MARKER_SOURCE_ID).withProperties(
+private fun Style.adicionarMarcador(context: Context, latitude: Double, longitude: Double) {
+    val drawable = ContextCompat.getDrawable(context, R.drawable.location)?.mutate()
+    drawable?.let {
+        it.setTint(android.graphics.Color.RED)
+        val bitmap = it.toBitmap()
+        addImage(MARKER_IMAGE_ID, bitmap)
+    }
+
+    val point = Point.fromLngLat(longitude, latitude)
+    val geoJsonSource = GeoJsonSource(MARKER_SOURCE_ID, point)
+    addSource(geoJsonSource)
+
+    val symbolLayer = SymbolLayer(MARKER_LAYER_ID, MARKER_SOURCE_ID).apply {
+        withProperties(
             PropertyFactory.iconImage(MARKER_IMAGE_ID),
-            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
-        ),
-    )
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+        )
+    }
+    addLayer(symbolLayer)
 }
