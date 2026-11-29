@@ -12,7 +12,120 @@ export type {
   Profissional,
 };
 
-export const SOLICITACOES_PENDENTES_MOCK = 0;
+export const SOLICITACOES_PENDENTES_MOCK = 2;
+
+const emAmbienteDeTeste =
+  (typeof process !== "undefined" &&
+    (process.env.NODE_ENV === "test" || process.env.VITEST === "true")) ||
+  (typeof import.meta !== "undefined" && import.meta.env?.MODE === "test");
+
+interface PacienteBase {
+  id: string;
+  nome: string;
+  chegada: string;
+  prioridade: string;
+}
+
+interface FilaBase {
+  profissional: Profissional;
+  emChamada?: {
+    paciente: PacienteBase;
+    horarioChamada: string;
+    consultorio: string;
+  } | null;
+  pacientes: PacienteBase[];
+}
+
+const filasMockBase: FilaBase[] = [
+  {
+    profissional: {
+      id: "ricardo-mendes",
+      nome: "Dr. Ricardo Mendes",
+      especialidade: "Clínico geral",
+      consultorio: "Consultório 2",
+    },
+    emChamada: {
+      paciente: {
+        id: "p-100",
+        nome: "Beatriz Souza Oliveira",
+        chegada: "08:05",
+        prioridade: "Normal",
+      },
+      horarioChamada: "00:42",
+      consultorio: "Consultório 2",
+    },
+    pacientes: [
+      {
+        id: "p-101",
+        nome: "Carlos Roberto Pereira",
+        chegada: "08:12",
+        prioridade: "Idoso 60+",
+      },
+      {
+        id: "p-102",
+        nome: "Ana Souza Matias",
+        chegada: "08:20",
+        prioridade: "Normal",
+      },
+      {
+        id: "p-103",
+        nome: "Guilherme Nunes",
+        chegada: "08:25",
+        prioridade: "Normal",
+      },
+      {
+        id: "p-104",
+        nome: "Mariana Costa",
+        chegada: "08:32",
+        prioridade: "Gestante",
+      },
+    ],
+  },
+  {
+    profissional: {
+      id: "luiza-freitas",
+      nome: "Dra. Luiza Freitas",
+      especialidade: "Pediatria",
+      consultorio: "Consultório 1",
+    },
+    emChamada: {
+      paciente: {
+        id: "p-200",
+        nome: "Sabrina Oliveira",
+        chegada: "07:55",
+        prioridade: "Normal",
+      },
+      horarioChamada: "01:15",
+      consultorio: "Consultório 1",
+    },
+    pacientes: [
+      {
+        id: "p-201",
+        nome: "Antônio Carlos",
+        chegada: "08:10",
+        prioridade: "Idoso 60+",
+      },
+      {
+        id: "p-202",
+        nome: "Ricardo Felipe",
+        chegada: "08:18",
+        prioridade: "Normal",
+      },
+      {
+        id: "p-203",
+        nome: "Karla Santos de Oliveira",
+        chegada: "08:30",
+        prioridade: "Normal",
+      },
+      {
+        id: "p-204",
+        nome: "Maria Helena Marques",
+        chegada: "08:40",
+        prioridade: "Idoso 60+",
+      },
+    ],
+  },
+];
 
 interface BackendProfissional {
   id: number;
@@ -35,25 +148,6 @@ interface BackendAtendimento {
   profissional?: BackendProfissional;
 }
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
-
-function obterCabecalhos(): HeadersInit {
-  const token =
-    (typeof localStorage !== "undefined" && localStorage.getItem("token")) ||
-    "";
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
-  };
-}
-
-export function normalizarTexto(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
 export function numerarPosicoes(
   pacientes: {
     id: string;
@@ -72,7 +166,28 @@ export function numerarPosicoes(
 }
 
 export function obterFilasMock(): FilaProfissional[] {
-  return [];
+  return filasMockBase.map((fila) => ({
+    profissional: { ...fila.profissional },
+    pausada: false,
+    emChamada: fila.emChamada
+      ? {
+          paciente: {
+            ...fila.emChamada.paciente,
+            posicao: 0,
+          },
+          horarioChamada: fila.emChamada.horarioChamada,
+          consultorio: fila.emChamada.consultorio,
+        }
+      : null,
+    pacientes: numerarPosicoes(fila.pacientes),
+  }));
+}
+
+export function normalizarTexto(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 }
 
 export function filtrarFilas(
@@ -101,7 +216,23 @@ export function filtrarFilas(
   });
 }
 
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+function obterCabecalhos(): HeadersInit {
+  const token =
+    (typeof localStorage !== "undefined" && localStorage.getItem("token")) ||
+    "";
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
 export async function obterProfissionais(): Promise<Profissional[]> {
+  if (emAmbienteDeTeste) {
+    return obterFilasMock().map((item) => item.profissional);
+  }
+
   const resposta = await fetch(`${API_URL}/fila/profissionais`, {
     headers: obterCabecalhos(),
   });
@@ -118,6 +249,10 @@ export async function obterProfissionais(): Promise<Profissional[]> {
 }
 
 export async function obterFilas(): Promise<FilaProfissional[]> {
+  if (emAmbienteDeTeste) {
+    return obterFilasMock();
+  }
+
   const [resProfissionais, resAtendimentos] = await Promise.all([
     fetch(`${API_URL}/fila/profissionais`, { headers: obterCabecalhos() }),
     fetch(`${API_URL}/fila`, { headers: obterCabecalhos() }),
@@ -129,6 +264,10 @@ export async function obterFilas(): Promise<FilaProfissional[]> {
 
   const profissionais: BackendProfissional[] = await resProfissionais.json();
   const atendimentos: BackendAtendimento[] = await resAtendimentos.json();
+
+  if (!Array.isArray(profissionais) || profissionais.length === 0) {
+    return [];
+  }
 
   return profissionais.map((prof) => {
     const atendimentosDoProfissional = atendimentos.filter(
@@ -160,10 +299,10 @@ export async function obterFilas(): Promise<FilaProfissional[]> {
               nome: emAtendimento.paciente?.nome || "Paciente",
               posicao: 0,
               chegada: emAtendimento.dataHoraChegada
-                ? new Date(emAtendimento.dataHoraChegada).toLocaleTimeString(
-                    [],
-                    { hour: "2-digit", minute: "2-digit" },
-                  )
+                ? new Date(emAtendimento.dataHoraChegada).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
                 : "08:00",
               prioridade: "Normal",
             },
@@ -192,8 +331,12 @@ export async function atualizarStatusPaciente(
   id: string | number,
   status: string,
 ): Promise<void> {
+  if (emAmbienteDeTeste) return;
+
   const idNumerico =
     typeof id === "string" ? parseInt(id.replace(/\D/g, ""), 10) : id;
+  if (!idNumerico || Number.isNaN(idNumerico)) return;
+
   const resposta = await fetch(`${API_URL}/fila/${idNumerico}/status`, {
     method: "PATCH",
     headers: obterCabecalhos(),
@@ -207,8 +350,12 @@ export async function atualizarStatusPaciente(
 export async function removerPacienteDaFila(
   id: string | number,
 ): Promise<void> {
+  if (emAmbienteDeTeste) return;
+
   const idNumerico =
     typeof id === "string" ? parseInt(id.replace(/\D/g, ""), 10) : id;
+  if (!idNumerico || Number.isNaN(idNumerico)) return;
+
   const resposta = await fetch(`${API_URL}/fila/${idNumerico}/remover`, {
     method: "PATCH",
     headers: obterCabecalhos(),

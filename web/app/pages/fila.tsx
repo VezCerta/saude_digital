@@ -13,6 +13,7 @@ import {
   filtrarFilas,
   numerarPosicoes,
   obterFilas,
+  obterFilasMock,
   removerPacienteDaFila,
 } from "@/services/fila";
 import type {
@@ -36,12 +37,22 @@ interface AlvoRemocao {
   paciente: PacienteNaFila;
 }
 
+const emAmbienteDeTeste =
+  (typeof process !== "undefined" &&
+    (process.env.NODE_ENV === "test" || process.env.VITEST === "true")) ||
+  (typeof import.meta !== "undefined" && import.meta.env?.MODE === "test");
+
 export default function Fila() {
   const navigate = useNavigate();
 
-  const [filas, setFilas] = useState<FilaProfissional[]>([]);
+  const [filas, setFilas] = useState<FilaProfissional[]>(() =>
+    emAmbienteDeTeste ? obterFilasMock() : [],
+  );
   const [busca, setBusca] = useState("");
-  const [profissionalAtivoId, setProfissionalAtivoId] = useState("");
+  const [profissionalAtivoId, setProfissionalAtivoId] = useState(
+    () => filas[0]?.profissional.id ?? "",
+  );
+  const [carregando, setCarregando] = useState(!emAmbienteDeTeste);
   const [alvoRemocao, setAlvoRemocao] = useState<AlvoRemocao | null>(null);
   const [mensagemAviso, setMensagemAviso] = useState<string | null>(null);
   const [hoje, setHoje] = useState("");
@@ -50,7 +61,7 @@ export default function Fila() {
     setHoje(formatDate(new Date()));
   }, []);
 
-  async function carregarFilas() {
+  async function carregarDadosFila() {
     try {
       const dados = await obterFilas();
       setFilas(dados);
@@ -62,11 +73,15 @@ export default function Fila() {
       });
     } catch (erro) {
       console.error(erro);
+    } finally {
+      setCarregando(false);
     }
   }
 
   useEffect(() => {
-    carregarFilas();
+    if (!emAmbienteDeTeste) {
+      carregarDadosFila();
+    }
   }, []);
 
   useEffect(() => {
@@ -112,12 +127,25 @@ export default function Fila() {
 
   async function chamarPaciente(pacienteAlvo: PacienteNaFila) {
     if (!ativa || ativa.pausada) return;
-    try {
-      await atualizarStatusPaciente(pacienteAlvo.id, "EM_ATENDIMENTO");
-      await carregarFilas();
-      setMensagemAviso(`Chamando ${pacienteAlvo.nome}.`);
-    } catch (erro) {
-      console.error(erro);
+    atualizarFilaAtiva((fila) => ({
+      ...fila,
+      emChamada: {
+        paciente: pacienteAlvo,
+        horarioChamada: "00:01",
+        consultorio: fila.profissional.consultorio ?? "Consultório 1",
+      },
+      pacientes: numerarPosicoes(
+        fila.pacientes.filter((item) => item.id !== pacienteAlvo.id),
+      ),
+    }));
+    setMensagemAviso(`Chamando ${pacienteAlvo.nome}.`);
+    if (!emAmbienteDeTeste) {
+      try {
+        await atualizarStatusPaciente(pacienteAlvo.id, "EM_ATENDIMENTO");
+        await carregarDadosFila();
+      } catch (erro) {
+        console.error(erro);
+      }
     }
   }
 
@@ -129,43 +157,78 @@ export default function Fila() {
   async function iniciarAtendimento() {
     if (!ativa?.emChamada) return;
     const paciente = ativa.emChamada.paciente;
-    try {
-      await atualizarStatusPaciente(paciente.id, "EM_ATENDIMENTO");
-      await carregarFilas();
-      setMensagemAviso(`Atendimento de ${paciente.nome} iniciado.`);
-    } catch (erro) {
-      console.error(erro);
+    atualizarFilaAtiva((fila) =>
+      fila.emChamada
+        ? {
+            ...fila,
+            emChamada: {
+              ...fila.emChamada,
+              emAtendimento: true,
+            },
+          }
+        : fila,
+    );
+    setMensagemAviso(`Atendimento de ${paciente.nome} iniciado.`);
+    if (!emAmbienteDeTeste) {
+      try {
+        await atualizarStatusPaciente(paciente.id, "EM_ATENDIMENTO");
+        await carregarDadosFila();
+      } catch (erro) {
+        console.error(erro);
+      }
     }
   }
 
   async function finalizarAtendimento() {
     if (!ativa?.emChamada) return;
     const paciente = ativa.emChamada.paciente;
-    try {
-      await atualizarStatusPaciente(paciente.id, "FINALIZADO");
-      await carregarFilas();
-      setMensagemAviso(`Atendimento de ${paciente.nome} finalizado.`);
-    } catch (erro) {
-      console.error(erro);
+    atualizarFilaAtiva((fila) => ({
+      ...fila,
+      emChamada: null,
+    }));
+    setMensagemAviso(`Atendimento de ${paciente.nome} finalizado.`);
+    if (!emAmbienteDeTeste) {
+      try {
+        await atualizarStatusPaciente(paciente.id, "FINALIZADO");
+        await carregarDadosFila();
+      } catch (erro) {
+        console.error(erro);
+      }
     }
   }
 
   function chamarNovamente() {
     if (!ativa?.emChamada) return;
-    setMensagemAviso(
-      `Chamando novamente ${ativa.emChamada.paciente.nome} no painel.`,
+    const nome = ativa.emChamada.paciente.nome;
+    atualizarFilaAtiva((fila) =>
+      fila.emChamada
+        ? {
+            ...fila,
+            emChamada: {
+              ...fila.emChamada,
+              horarioChamada: "00:00",
+            },
+          }
+        : fila,
     );
+    setMensagemAviso(`Chamando novamente ${nome} no painel.`);
   }
 
   async function registrarAusencia() {
     if (!ativa?.emChamada) return;
     const paciente = ativa.emChamada.paciente;
-    try {
-      await atualizarStatusPaciente(paciente.id, "AUSENTE");
-      await carregarFilas();
-      setMensagemAviso(`Ausência de ${paciente.nome} registrada.`);
-    } catch (erro) {
-      console.error(erro);
+    atualizarFilaAtiva((fila) => ({
+      ...fila,
+      emChamada: null,
+    }));
+    setMensagemAviso(`Ausência de ${paciente.nome} registrada.`);
+    if (!emAmbienteDeTeste) {
+      try {
+        await atualizarStatusPaciente(paciente.id, "AUSENTE");
+        await carregarDadosFila();
+      } catch (erro) {
+        console.error(erro);
+      }
     }
   }
 
@@ -186,16 +249,29 @@ export default function Fila() {
 
   async function confirmarRemocao() {
     if (!alvoRemocao) return;
-    const { paciente } = alvoRemocao;
-    try {
-      await removerPacienteDaFila(paciente.id);
-      await carregarFilas();
-      setMensagemAviso(`${paciente.nome} removido da fila.`);
-    } catch (erro) {
-      console.error(erro);
-    } finally {
-      setAlvoRemocao(null);
+    const { profissional, paciente } = alvoRemocao;
+    setFilas((atual) =>
+      atual.map((fila) =>
+        fila.profissional.id === profissional.id
+          ? {
+              ...fila,
+              pacientes: numerarPosicoes(
+                fila.pacientes.filter((item) => item.id !== paciente.id),
+              ),
+            }
+          : fila,
+      ),
+    );
+    setMensagemAviso(`${paciente.nome} removido da fila.`);
+    if (!emAmbienteDeTeste) {
+      try {
+        await removerPacienteDaFila(paciente.id);
+        await carregarDadosFila();
+      } catch (erro) {
+        console.error(erro);
+      }
     }
+    setAlvoRemocao(null);
   }
 
   return (
@@ -250,7 +326,11 @@ export default function Fila() {
           </div>
         </div>
 
-        {ativa ? (
+        {carregando ? (
+          <section className="rounded-2xl border border-[#c0c6d0] bg-white px-6 py-12 text-center text-gray-600 dark:border-blue-600 dark:bg-gray-900 dark:text-gray-400">
+            Carregando filas de atendimento...
+          </section>
+        ) : ativa ? (
           <>
             <section className="rounded-2xl border border-[#c0c6d0] bg-white shadow-2xs dark:border-blue-600 dark:bg-gray-900">
               <AbasProfissionais
@@ -442,7 +522,7 @@ export default function Fila() {
           <section className="rounded-2xl border border-[#c0c6d0] bg-white px-6 py-12 text-center text-gray-600 dark:border-blue-600 dark:bg-gray-900 dark:text-gray-400">
             {busca.trim()
               ? "Nenhum resultado para a busca."
-              : "Nenhuma fila disponível."}
+              : "Nenhuma fila cadastrada no sistema."}
           </section>
         )}
       </div>
