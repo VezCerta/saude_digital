@@ -1,12 +1,3 @@
-/**
- * Dados provisórios (mock) da fila de atendimento.
- *
- * O backend (trabalho_ES_backend) ainda não expõe endpoints da fila. Quando
- * existirem, troque apenas a origem dos dados (hoje `obterFilasMock`) por
- * chamadas ao cliente de `@/services/api`; os tipos e as funções de filtro
- * continuam valendo.
- */
-
 import type {
   ChamadaAtiva,
   FilaProfissional,
@@ -21,7 +12,6 @@ export type {
   Profissional,
 };
 
-/** Quantidade de solicitações de saída pendentes (valor provisório). */
 export const SOLICITACOES_PENDENTES_MOCK = 2;
 
 interface PacienteBase {
@@ -202,7 +192,6 @@ const filasBase: FilaBase[] = [
   },
 ];
 
-/** Numera os pacientes na ordem em que estão (1º, 2º, 3º...). */
 export function numerarPosicoes(
   pacientes: {
     id: string;
@@ -220,7 +209,6 @@ export function numerarPosicoes(
   }));
 }
 
-/** Retorna uma cópia nova das filas de exemplo, já com as posições. */
 export function obterFilasMock(): FilaProfissional[] {
   return filasBase.map((fila) => ({
     profissional: { ...fila.profissional },
@@ -239,7 +227,6 @@ export function obterFilasMock(): FilaProfissional[] {
   }));
 }
 
-/** Minúsculas e sem acentos, para a busca ignorar "Antônio" x "antonio". */
 export function normalizarTexto(texto: string): string {
   return texto
     .normalize("NFD")
@@ -247,12 +234,6 @@ export function normalizarTexto(texto: string): string {
     .toLowerCase();
 }
 
-/**
- * Filtra as filas pelo termo de busca.
- * - Se o nome ou a especialidade do profissional combina, a fila inteira aparece.
- * - Caso contrário, aparecem só os pacientes que combinam (com a posição real).
- * - Profissionais sem nenhuma correspondência ficam de fora.
- */
 export function filtrarFilas(
   filas: FilaProfissional[],
   termo: string,
@@ -277,4 +258,58 @@ export function filtrarFilas(
       ? [{ ...fila, pacientes }]
       : [];
   });
+}
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+function obterCabecalhos(): HeadersInit {
+  const token = (typeof localStorage !== "undefined" && localStorage.getItem("token")) || "";
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+export async function obterFilas(): Promise<FilaProfissional[]> {
+  const resposta = await fetch(`${API_URL}/fila`, {
+    headers: obterCabecalhos(),
+  });
+  if (!resposta.ok) {
+    throw new Error("Erro ao consultar fila no servidor");
+  }
+  return resposta.json();
+}
+
+export async function obterProfissionais(): Promise<Profissional[]> {
+  const resposta = await fetch(`${API_URL}/fila/profissionais`, {
+    headers: obterCabecalhos(),
+  });
+  if (!resposta.ok) {
+    throw new Error("Erro ao consultar profissionais");
+  }
+  return resposta.json();
+}
+
+export async function atualizarStatusPaciente(
+  id: string,
+  status: string,
+): Promise<void> {
+  const resposta = await fetch(`${API_URL}/fila/${id}/status`, {
+    method: "PATCH",
+    headers: obterCabecalhos(),
+    body: JSON.stringify({ status }),
+  });
+  if (!resposta.ok) {
+    throw new Error("Erro ao atualizar status do paciente");
+  }
+}
+
+export async function removerPacienteDaFila(id: string): Promise<void> {
+  const resposta = await fetch(`${API_URL}/fila/${id}/remover`, {
+    method: "PATCH",
+    headers: obterCabecalhos(),
+  });
+  if (!resposta.ok) {
+    throw new Error("Erro ao remover paciente da fila");
+  }
 }

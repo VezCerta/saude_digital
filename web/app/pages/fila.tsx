@@ -9,10 +9,12 @@ import { AbasProfissionais } from "@/components/fila/AbasProfissionais";
 import { TabelaFila } from "@/components/fila/TabelaFila";
 import { formatDate } from "@/utils";
 import {
-  SOLICITACOES_PENDENTES_MOCK,
+  atualizarStatusPaciente,
   filtrarFilas,
   numerarPosicoes,
+  obterFilas,
   obterFilasMock,
+  removerPacienteDaFila,
 } from "@/services/fila";
 import type {
   FilaProfissional,
@@ -45,34 +47,23 @@ export default function Fila() {
   );
   const [alvoRemocao, setAlvoRemocao] = useState<AlvoRemocao | null>(null);
   const [mensagemAviso, setMensagemAviso] = useState<string | null>(null);
-
-  // A data é calculada só no navegador: com SSR, servidor e cliente podem
-  // estar em fusos diferentes e divergir na hidratação perto da meia-noite.
   const [hoje, setHoje] = useState("");
+
   useEffect(() => {
     setHoje(formatDate(new Date()));
   }, []);
-  useEffect(() => {
-    const apiUrl = import.meta.env.VITE_API_URL || "";
 
-    fetch(`${apiUrl}/fila`, {
-      headers: {
-        Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
-      },
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Falha ao carregar a fila");
-        return res.json();
-      })
+  useEffect(() => {
+    obterFilas()
       .then((dados) => {
-        if (Array.isArray(dados)) {
+        if (Array.isArray(dados) && dados.length > 0) {
           setFilas(dados);
+          setProfissionalAtivoId((atual) => atual || dados[0].profissional.id);
         }
       })
-      .catch((erro) => {
-        console.error("Erro ao carregar a fila:", erro);
-      });
+      .catch(() => {});
   }, []);
+
   useEffect(() => {
     if (!mensagemAviso) return;
     const timer = window.setTimeout(() => setMensagemAviso(null), 3000);
@@ -85,7 +76,6 @@ export default function Fila() {
     [visiveis],
   );
 
-  // Se a aba selecionada some por causa da busca, mostra a primeira visível.
   const ativa =
     visiveis.find((fila) => fila.profissional.id === profissionalAtivoId) ??
     visiveis[0];
@@ -129,6 +119,7 @@ export default function Fila() {
       ),
     }));
     setMensagemAviso(`Chamando ${pacienteAlvo.nome}.`);
+    atualizarStatusPaciente(pacienteAlvo.id, "CHAMANDO").catch(() => {});
   }
 
   function chamarProximo() {
@@ -139,6 +130,7 @@ export default function Fila() {
   function iniciarAtendimento() {
     if (!ativa?.emChamada) return;
     const nome = ativa.emChamada.paciente.nome;
+    const pacienteId = ativa.emChamada.paciente.id;
     atualizarFilaAtiva((fila) =>
       fila.emChamada
         ? {
@@ -151,16 +143,19 @@ export default function Fila() {
         : fila,
     );
     setMensagemAviso(`Atendimento de ${nome} iniciado.`);
+    atualizarStatusPaciente(pacienteId, "EM_ATENDIMENTO").catch(() => {});
   }
 
   function finalizarAtendimento() {
     if (!ativa?.emChamada) return;
     const nome = ativa.emChamada.paciente.nome;
+    const pacienteId = ativa.emChamada.paciente.id;
     atualizarFilaAtiva((fila) => ({
       ...fila,
       emChamada: null,
     }));
     setMensagemAviso(`Atendimento de ${nome} finalizado.`);
+    atualizarStatusPaciente(pacienteId, "FINALIZADO").catch(() => {});
   }
 
   function chamarNovamente() {
@@ -183,11 +178,13 @@ export default function Fila() {
   function registrarAusencia() {
     if (!ativa?.emChamada) return;
     const nome = ativa.emChamada.paciente.nome;
+    const pacienteId = ativa.emChamada.paciente.id;
     atualizarFilaAtiva((fila) => ({
       ...fila,
       emChamada: null,
     }));
     setMensagemAviso(`Ausência de ${nome} registrada.`);
+    atualizarStatusPaciente(pacienteId, "AUSENTE").catch(() => {});
   }
 
   function subirPosicao(paciente: PacienteNaFila) {
@@ -208,7 +205,6 @@ export default function Fila() {
   function confirmarRemocao() {
     if (!alvoRemocao) return;
     const { profissional, paciente } = alvoRemocao;
-
     setFilas((atual) =>
       atual.map((fila) =>
         fila.profissional.id === profissional.id
@@ -223,6 +219,7 @@ export default function Fila() {
     );
     setAlvoRemocao(null);
     setMensagemAviso(`${paciente.nome} removido da fila.`);
+    removerPacienteDaFila(paciente.id).catch(() => {});
   }
 
   return (
@@ -267,11 +264,11 @@ export default function Fila() {
             />
           </div>
 
-            <div className="flex items-center gap-3">
-          <Button
-            variant="outline"
-            onClick={() => navigate("/consulta/nova")}
-          >
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() => navigate("/consulta/nova")}
+            >
               + Nova consulta
             </Button>
           </div>
@@ -279,7 +276,6 @@ export default function Fila() {
 
         {ativa ? (
           <>
-            {/* 1. Abas dos profissionais */}
             <section className="rounded-2xl border border-[#c0c6d0] bg-white shadow-2xs dark:border-blue-600 dark:bg-gray-900">
               <AbasProfissionais
                 profissionais={profissionaisVisiveis}
@@ -288,7 +284,6 @@ export default function Fila() {
               />
             </section>
 
-            {/* 2. Painel de controle e paciente em chamada */}
             <section className="flex flex-col gap-4 rounded-2xl border border-[#c0c6d0] bg-white p-5 shadow-2xs dark:border-blue-600 dark:bg-gray-900">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -452,7 +447,6 @@ export default function Fila() {
               )}
             </section>
 
-            {/* 3. Tabela de pacientes aguardando */}
             <section className="overflow-hidden rounded-2xl border border-[#c0c6d0] bg-white shadow-2xs dark:border-blue-600 dark:bg-gray-900">
               <TabelaFila
                 pacientes={ativa.pacientes}
