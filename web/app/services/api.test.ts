@@ -1,7 +1,26 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, apiClient } from "./api";
 
 describe("services/api", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("usa VITE_API_URL como base e remove barra final extra", async () => {
+    vi.stubEnv("VITE_API_URL", "https://api.saudedigital.test/v1/");
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiClient("/auth/login");
+
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.saudedigital.test/v1/auth/login");
+  });
+
   it("faz requisição GET com Content-Type application/json e retorna JSON", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {

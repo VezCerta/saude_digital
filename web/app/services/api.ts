@@ -2,17 +2,11 @@
  * Cliente HTTP base para comunicação com APIs backend.
  */
 
-const API_BASE_URL =
-  typeof window !== "undefined"
-    ? window.ENV?.API_URL || "/api"
-    : process.env.API_URL || "http://localhost:3000/api";
-
-declare global {
-  interface Window {
-    ENV?: {
-      API_URL?: string;
-    };
+function getApiBaseUrl(): string {
+  if (typeof window === "undefined") {
+    return process.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:3000/api";
   }
+  return import.meta.env.VITE_API_URL || "/api";
 }
 
 export class ApiError extends Error {
@@ -31,7 +25,8 @@ export async function apiClient<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const url = endpoint.startsWith("http") ? endpoint : `${API_BASE_URL}${endpoint}`;
+  const baseUrl = getApiBaseUrl().replace(/\/+$/, "");
+  const url = endpoint.startsWith("http") ? endpoint : `${baseUrl}${endpoint}`;
 
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
