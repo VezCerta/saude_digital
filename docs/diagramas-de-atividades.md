@@ -6,13 +6,15 @@
 
 ## 📌 Sumário
 - [1. Visão Geral e Estrutura em Raias](#1-visão-geral-e-estrutura-em-raias)
-- [2. Macrofluxo Integrado do Atendimento](#2-macrofluxo-integrado-do-atendimento)
-- [3. Fluxos Operacionais Específicos em UML](#3-fluxos-operacionais-específicos-em-uml)
-  - [Fluxo 1: Cadastro e Adição à Fila](#31-fluxo-1--cadastro-e-adição-à-fila)
-  - [Fluxo 2: Visualização da Fila pelo Paciente](#32-fluxo-2--visualização-da-fila-pelo-paciente)
-  - [Fluxo 3: Solicitar Cancelamento de Consulta (Paciente)](#33-fluxo-3--solicitar-cancelamento-de-consulta-paciente)
-  - [Fluxo 4: Gerenciamento de Solicitações de Cancelamento (Atendente)](#34-fluxo-4--gerenciamento-de-solicitações-de-cancelamento-atendente)
-  - [Fluxo 5: Gerenciamento da Fila e Baixa (Atendente)](#35-fluxo-5--gerenciamento-da-fila-e-baixa-atendente)
+- [2. Fluxos Operacionais Específicos em UML](#2-fluxos-operacionais-específicos-em-uml)
+  - [Fluxo 1: Cadastro e Adição à Fila](#21-fluxo-1--cadastro-e-adição-à-fila)
+  - [Fluxo 2: Visualização da Fila pelo Paciente](#22-fluxo-2--visualização-da-fila-pelo-paciente)
+  - [Fluxo 3: Solicitar Cancelamento de Consulta (Paciente)](#23-fluxo-3--solicitar-cancelamento-de-consulta-paciente)
+  - [Fluxo 4: Gerenciamento de Solicitações de Cancelamento (Atendente)](#24-fluxo-4--gerenciamento-de-solicitações-de-cancelamento-atendente)
+  - [Fluxo 5: Gerenciamento da Fila e Baixa (Atendente)](#25-fluxo-5--gerenciamento-da-fila-e-baixa-atendente)
+  - [Fluxo 6: Chamar Próximo e Registrar Ausência (Atendente)](#26-fluxo-6--chamar-próximo-e-registrar-ausência-atendente)
+  - [Fluxo 7: Pausar e Retomar a Fila (Atendente)](#27-fluxo-7--pausar-e-retomar-a-fila-atendente)
+  - [Fluxo 8: Alterar Prioridade (Atendente)](#28-fluxo-8--alterar-prioridade-atendente)
 
 ---
 
@@ -28,118 +30,150 @@ A modelagem de atividades do sistema **Saude Digital** utiliza o conceito formal
 
 ---
 
-## 2. Macrofluxo Integrado do Atendimento
+## 2. Fluxos Operacionais Específicos em UML
 
-Apresenta a dinâmica global ponta a ponta desde a chegada do cidadão até o desfecho clínico (*atendimento realizado* ou *no-show/desistência*):
-
-<p align="center">
-  <img src="diagramas/diagrama_de_atividades.png" width="85%" alt="Macrofluxo do Atendimento Saude Digital" />
-</p>
-
-### Detalhamento Sequencial do Processo:
-1. **Recepção e Entrada**:
-   - O atendente busca ou cadastra o paciente e registra sua chegada na UBS.
-2. **Processamento da Fila**:
-   - O sistema valida as informações cadastrais e calcula a prioridade (legal ou de triagem).
-   - O paciente é posicionado na fila e passa a ser monitorado em tempo real.
-3. **Acompanhamento do Paciente**:
-   - O paciente visualiza sua posição pelo smartphone através do aplicativo nativo (Jetpack Compose).
-   - Possui autonomia para aguardar ou acionar o cancelamento voluntário caso desista da consulta.
-4. **Chamada do Paciente**:
-   - A recepção ou consultório aciona *"Chamar próximo"*.
-   - O sistema emite notificação instantânea via WebSocket para o celular do paciente.
-5. **Desfecho do Atendimento**:
-   - **Se o paciente comparece**: o atendimento é registrado e concluído com sucesso.
-   - **Se o paciente não comparece (*No-show*)**: a ausência é registrada e o paciente é removido da fila.
-
----
-
-## 3. Fluxos Operacionais Específicos em UML
-
-### 3.1 Fluxo 1 — Cadastro e Adição à Fila
+### 2.1 Fluxo 1 — Cadastro e Adição à Fila
 Mapeia a entrada do paciente no fluxo da UBS pela recepção, com checagem de cadastro prévio e classificação de prioridade:
 
 - **Raias**: `Atendente` e `Sistema`
 - **Sequência de Ações**:
-  1. O **Atendente** acessa a tela e insere as informações do paciente.
+  1. O **Atendente** acessa a tela de cadastro e insere as informações do paciente.
   2. O **Sistema** verifica se o cadastro já existe:
-     - *Se não existir*: habilita o formulário para preenchimento dos dados básicos.
+     - *Se não existir*: habilita o formulário de novo cadastro e o **Atendente** preenche os dados básicos do paciente.
      - *Se já existir*: carrega e exibe os dados cadastrais do paciente automaticamente.
-  3. O **Atendente** preenche os dados da consulta e avalia se o paciente é prioridade:
-     - *Não prioritário*: mantido na fila convencional.
+  3. Os dois caminhos se unem e o **Atendente** preenche as informações da consulta, avaliando se o paciente é prioridade:
+     - *Não prioritário*: mantido como atendimento convencional.
      - *Prioritário*: registrado como prioritário com justificativa do motivo (idade, gestação, etc.).
   4. O **Atendente** confirma *"Adicionar à fila"*, e o **Sistema** exibe o paciente na lista de espera.
 
 <p align="center">
-  <img src="diagramas/Diagrama de atividades /IMG-20261007-WA0027.jpg" width="75%" alt="Diagrama de Atividades - Cadastro e Adição à Fila" />
+  <img src="diagramas/diagramas-vezcerta/01-cadastro-e-adicao-a-fila.png" width="75%" alt="Diagrama de Atividades - Cadastro e Adição à Fila" />
 </p>
 
 ---
 
-### 3.2 Fluxo 2 — Visualização da Fila pelo Paciente
+### 2.2 Fluxo 2 — Visualização da Fila pelo Paciente
 Descreve o fluxo de consulta remota da posição e estimativa de espera via dispositivo móvel:
 
 - **Raias**: `Paciente` e `Sistema`
 - **Sequência de Ações**:
-  1. O **Paciente** acessa o sistema mobile e insere suas credenciais ou token de acesso.
-  2. O **Sistema** valida os dados do paciente.
-  3. O **Sistema** retorna a posição na fila em tempo real juntamente com as informações da consulta agendada.
-  4. O **Paciente** visualiza a sua colocação e acompanha a evolução da fila.
+  1. O **Paciente** acessa o sistema mobile e insere suas credenciais.
+  2. O **Sistema** verifica os dados do paciente e valida as credenciais:
+     - *Se inválidas*: exibe o erro de credenciais e o **Paciente** volta a informar os dados.
+     - *Se válidas*: retorna a posição na fila juntamente com as informações da consulta agendada.
+  3. O **Paciente** visualiza a sua colocação e as informações da consulta.
 
 <p align="center">
-  <img src="diagramas/Diagrama de atividades /IMG-20261007-WA0025.jpg" width="75%" alt="Diagrama de Atividades - Visualização da Fila" />
+  <img src="diagramas/diagramas-vezcerta/02-visualizacao-da-fila.png" width="75%" alt="Diagrama de Atividades - Visualização da Fila" />
 </p>
 
 ---
 
-### 3.3 Fluxo 3 — Solicitar Cancelamento de Consulta (Paciente)
-Permite ao paciente liberar sua vaga na fila voluntariamente caso não possa aguardar:
+### 2.3 Fluxo 3 — Solicitar Cancelamento de Consulta (Paciente)
+Permite ao paciente solicitar a liberação da sua vaga na fila caso não possa aguardar. O pedido não cancela a consulta de imediato: ele fica **pendente** até a análise do atendente (ver [Fluxo 4](#24-fluxo-4--gerenciamento-de-solicitações-de-cancelamento-atendente)):
 
 - **Raias**: `Paciente` e `Sistema`
 - **Sequência de Ações**:
-  1. O **Paciente** acessa o aplicativo mobile, seleciona a consulta e clica em *"Solicitar cancelamento"*.
-  2. O **Sistema** exibe modal de confirmação.
+  1. O **Paciente** acessa o aplicativo mobile, escolhe a consulta e clica em *"Solicitar cancelamento"*.
+  2. O **Sistema** exibe o modal de confirmação.
   3. O **Paciente** confirma o cancelamento.
-  4. O **Sistema** processa a solicitação e avalia a aprovação:
-     - *Se aprovado*: remove o paciente da fila, atualiza o status para cancelado, recalcula a posição dos pacientes seguintes, registra a aprovação e envia notificação de confirmação.
-     - *Se não aprovado*: mantém o paciente na fila, registra a recusa e notifica o paciente.
-  5. O **Paciente** visualiza o feedback na tela.
+  4. O **Sistema** registra a solicitação como pendente.
+  5. O **Sistema** exibe o aviso *"Solicitação enviada"* e o **Paciente** visualiza o retorno na tela.
 
 <p align="center">
-  <img src="diagramas/Diagrama de atividades /IMG-20261007-WA0028.jpg" width="75%" alt="Diagrama de Atividades - Solicitar Cancelamento de Consulta" />
+  <img src="diagramas/diagramas-vezcerta/03-solicitar-cancelamento.png" width="75%" alt="Diagrama de Atividades - Solicitar Cancelamento de Consulta" />
 </p>
 
 ---
 
-### 3.4 Fluxo 4 — Gerenciamento de Solicitações de Cancelamento (Atendente)
+### 2.4 Fluxo 4 — Gerenciamento de Solicitações de Cancelamento (Atendente)
 Trata a análise e homologação das saídas solicitadas pelos pacientes pela recepção:
 
 - **Raias**: `Atendente` e `Sistema`
 - **Sequência de Ações**:
-  1. O **Atendente** acessa a tela de solicitações de cancelamento e checa a existência de pedidos pendentes:
-     - *Sem solicitações*: o **Sistema** exibe o aviso *"Não há solicitações"*.
+  1. O **Atendente** acessa a tela de solicitações de cancelamento, visualiza as solicitações pendentes e checa a existência de pedidos:
+     - *Sem solicitações*: o **Sistema** exibe o aviso *"Não há solicitações"* e o fluxo se encerra.
      - *Com solicitações*: o **Atendente** seleciona o pedido e decide aceitar ou recusar:
-       - *Recusar*: informa o motivo e o **Sistema** notifica o paciente.
-       - *Aceitar*: confirma a solicitação, o **Sistema** remove o paciente da fila, altera o status do atendimento para cancelado, atualiza a ordenação da fila e emite a notificação ao paciente.
+       - *Recusar*: informa o motivo e o **Sistema** registra a solicitação como negada.
+       - *Aceitar*: confirma a solicitação, o **Sistema** registra a solicitação como aprovada, remove o paciente da fila, altera o status do atendimento para cancelado e atualiza a ordenação da fila.
+  2. Nos dois casos, o **Sistema** notifica o paciente sobre a decisão.
 
 <p align="center">
-  <img src="diagramas/Diagrama de atividades /IMG-20261007-WA0026.jpg" width="75%" alt="Diagrama de Atividades - Solicitações de Cancelamento" />
+  <img src="diagramas/diagramas-vezcerta/04-gerenciar-solicitacoes-de-cancelamento.png" width="75%" alt="Diagrama de Atividades - Solicitações de Cancelamento" />
 </p>
 
 ---
 
-### 3.5 Fluxo 5 — Gerenciamento da Fila e Baixa (Atendente)
-Controla o avanço dos atendimentos e desfechos de presença ou desistência direta no balcão:
+### 2.5 Fluxo 5 — Gerenciamento da Fila e Baixa (Atendente)
+Controla o encerramento da participação do paciente na fila, seja pela baixa da consulta (paciente atendido) ou pela remoção direta no balcão:
 
 - **Raias**: `Atendente` e `Sistema`
 - **Sequência de Ações**:
-  1. O **Atendente** acessa o painel de filas com suas credenciais.
-  2. Diante da chamada, avalia: *Paciente compareceu à consulta?*
-     - *Sim (Compareceu)*: o **Atendente** dá baixa na consulta e o **Sistema** atualiza imediatamente a ordem da fila.
-     - *Não (Ausente / Desistente)*: o **Atendente** clica em *"Remover paciente da fila"*, o **Sistema** solicita confirmação, o **Atendente** confirma e o **Sistema** processa a remoção e reorganiza a fila.
+  1. O **Atendente** acessa o sistema com o seu usuário e seleciona a tela das filas.
+  2. Avalia: *Paciente foi atendido?*
+     - *Sim*: o **Atendente** dá baixa na consulta.
+     - *Não*: o **Atendente** clica em *"Remover paciente da fila"*, o **Sistema** exibe a confirmação de remoção, o **Atendente** confirma e o **Sistema** processa a remoção do paciente.
+  3. Os dois caminhos se unem e o **Sistema** atualiza a ordem da fila.
 
 <p align="center">
-  <img src="diagramas/Diagrama de atividades /IMG-20261007-WA0024.jpg" width="75%" alt="Diagrama de Atividades - Gerenciamento de Fila" />
+  <img src="diagramas/diagramas-vezcerta/05-gerenciamento-de-fila-e-baixa.png" width="75%" alt="Diagrama de Atividades - Gerenciamento de Fila" />
+</p>
+
+---
+
+### 2.6 Fluxo 6 — Chamar Próximo e Registrar Ausência (Atendente)
+Controla a chamada do próximo paciente do consultório e o tratamento do não comparecimento. Considera a fila pausada, a fila vazia e a notificação ao paciente:
+
+- **Raias**: `Atendente` e `Sistema`
+- **Sequência de Ações**:
+  1. O **Atendente** acessa a tela de controle da fila do consultório.
+  2. O **Sistema** verifica se a fila está ativa:
+     - *Fila em pausa*: exibe o aviso *"Fila em pausa"* e o fluxo se encerra.
+     - *Fila ativa*: o **Atendente** clica em *"Chamar Próximo"*.
+  3. O **Sistema** verifica se há paciente aguardando:
+     - *Fila vazia*: exibe o aviso *"Fila vazia"* e o fluxo se encerra.
+     - *Há paciente aguardando*: seleciona o próximo paciente (regra de intercalação), altera o status para *"Em Atendimento"*, encerra a solicitação de cancelamento pendente (se houver), envia a notificação de chamada (alerta e número do consultório) e atualiza as posições e o tempo estimado da fila.
+  4. O **Atendente** avalia: *Paciente compareceu ao consultório?*
+     - *Sim*: o fluxo se encerra e a baixa acontece no [Fluxo 5](#25-fluxo-5--gerenciamento-da-fila-e-baixa-atendente).
+     - *Não*: o **Atendente** registra a ausência, o **Sistema** altera o status para *"Ausente"*, retira o paciente da contagem ativa e recalcula as posições e o tempo estimado.
+
+<p align="center">
+  <img src="diagramas/diagramas-vezcerta/06-chamar-proximo-e-registrar-ausencia.png" width="75%" alt="Diagrama de Atividades - Chamar Próximo e Registrar Ausência" />
+</p>
+
+---
+
+### 2.7 Fluxo 7 — Pausar e Retomar a Fila (Atendente)
+Permite interromper temporariamente a fila de um consultório e retomá-la depois, mantendo as estimativas de espera coerentes para os pacientes:
+
+- **Raias**: `Atendente` e `Sistema`
+- **Sequência de Ações**:
+  1. O **Atendente** acessa a tela de controle da fila do consultório e o **Sistema** verifica se a fila está ativa.
+  2. *Fila ativa (pausar)*: o **Atendente** clica em *"Pausar fila"*. O **Sistema** altera o status do consultório para *"Em Pausa"*, congela o cronômetro da estimativa de tempo, exibe o aviso *"Fila pausada"* no app dos pacientes da fila e bloqueia o botão *"Chamar Próximo"*.
+  3. *Fila em pausa (retomar)*: o **Atendente** clica em *"Retomar fila"*. O **Sistema** altera o status do consultório para *"Ativo"*, retoma o cronômetro e recalcula as estimativas, remove o aviso *"Fila pausada"* e libera o botão *"Chamar Próximo"*.
+
+<p align="center">
+  <img src="diagramas/diagramas-vezcerta/07-pausar-e-retomar-a-fila.png" width="75%" alt="Diagrama de Atividades - Pausar e Retomar a Fila" />
+</p>
+
+---
+
+### 2.8 Fluxo 8 — Alterar Prioridade (Atendente)
+Permite ao atendente alterar a prioridade de um paciente que já está na fila, exigindo sempre a justificativa para fins de auditoria:
+
+- **Raias**: `Atendente` e `Sistema`
+- **Sequência de Ações**:
+  1. O **Atendente** acessa a tela da fila, seleciona o paciente e escolhe *"alterar prioridade"*.
+  2. O **Sistema** exibe as prioridades e os motivos disponíveis.
+  3. O **Atendente** seleciona a prioridade e informa o motivo.
+  4. O **Sistema** verifica se o motivo foi informado:
+     - *Não informado*: exibe o erro *"informe o motivo"* e o **Atendente** retorna à seleção da prioridade.
+     - *Informado*: salva a nova prioridade e registra o motivo (auditoria).
+  5. O **Sistema** reordena a fila, recalcula as posições e notifica o paciente sobre a posição alterada, utilizando um motivo genérico.
+  6. O **Atendente** visualiza a fila atualizada.
+
+<p align="center">
+  <img src="diagramas/diagramas-vezcerta/08-alterar-prioridade.png" width="75%" alt="Diagrama de Atividades - Alterar Prioridade" />
 </p>
 
 ---
