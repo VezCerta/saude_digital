@@ -52,8 +52,9 @@ export default function Fila() {
   useEffect(() => {
     setHoje(formatDate(new Date()));
   }, []);
-useEffect(() => {
-    const apiUrl = import.meta.env.VITE_API_URL || "https://ubs-backend-90zn.onrender.com";
+  useEffect(() => {
+    const apiUrl = import.meta.env.VITE_API_URL;
+    if (!apiUrl) return;
 
     fetch(`${apiUrl}/fila`, {
       headers: {
@@ -65,11 +66,11 @@ useEffect(() => {
         return res.json();
       })
       .then((dados) => {
-       if (dados && dados.length > 0) {
-  setFilas(dados);
-}
+        if (Array.isArray(dados)) {
+          setFilas(dados);
+        }
       })
-      .catch((erro) => console.error("Erro ao ligar ao Render:", erro));
+      .catch((erro) => console.error("Erro ao carregar a fila:", erro));
   }, []);
   useEffect(() => {
     if (!mensagemAviso) return;
