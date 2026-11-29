@@ -1,4 +1,4 @@
-package com.vezcerta.saudedigital.screens.unidades
+package com.vezcerta.saudedigital.screens.unidades.componentes
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize

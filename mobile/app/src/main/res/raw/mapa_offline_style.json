@@ -1,0 +1,181 @@
+{
+  "version": 8,
+  "name": "SaudeDigitalOffline",
+  "sources": {
+    "openmaptiles": {
+      "type": "vector",
+      "url": "mbtiles://__MBTILES_PATH__"
+    }
+  },
+  "layers": [
+    {
+      "id": "background",
+      "type": "background",
+      "paint": {
+        "background-color": "#F4F3EE"
+      }
+    },
+    {
+      "id": "landcover",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landcover",
+      "paint": {
+        "fill-color": [
+          "match",
+          ["get", "class"],
+          "wood", "#CBE2B8",
+          "grass", "#D8EBC6",
+          "wetland", "#D0E5D8",
+          "#E6EBD8"
+        ]
+      }
+    },
+    {
+      "id": "landuse",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "landuse",
+      "paint": {
+        "fill-color": [
+          "match",
+          ["get", "class"],
+          "hospital", "#F7E1E1",
+          "park", "#D3EBC2",
+          "pitch", "#CDE7BE",
+          "stadium", "#CDE7BE",
+          "school", "#EAE4D7",
+          "residential", "#ECEBE4",
+          "#E8E6DF"
+        ]
+      }
+    },
+    {
+      "id": "park",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "park",
+      "paint": {
+        "fill-color": "#CDE7BE",
+        "fill-opacity": 0.85
+      }
+    },
+    {
+      "id": "water",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "water",
+      "paint": {
+        "fill-color": "#A0C8F0"
+      }
+    },
+    {
+      "id": "waterway",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "waterway",
+      "paint": {
+        "line-color": "#A0C8F0",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.0, 16, 3.0]
+      }
+    },
+    {
+      "id": "aeroway",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "aeroway",
+      "paint": {
+        "fill-color": "#DFE2E8"
+      }
+    },
+    {
+      "id": "building",
+      "type": "fill",
+      "source": "openmaptiles",
+      "source-layer": "building",
+      "paint": {
+        "fill-color": "#DFDCD3",
+        "fill-outline-color": "#C6C1B4"
+      }
+    },
+    {
+      "id": "roads-minor-casing",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["minor", "service", "track", "path"]]],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#D4D0C5",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.0, 15, 4.5, 18, 12.0]
+      }
+    },
+    {
+      "id": "roads-minor-fill",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["minor", "service", "track", "path"]]],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#FFFFFF",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 15, 3.0, 18, 9.5]
+      }
+    },
+    {
+      "id": "roads-major-casing",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["tertiary", "secondary", "primary", "trunk", "motorway"]]],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": "#C9B99B",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 15, 7.0, 18, 16.0]
+      }
+    },
+    {
+      "id": "roads-major-fill",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "transportation",
+      "filter": ["in", ["get", "class"], ["literal", ["tertiary", "secondary", "primary", "trunk", "motorway"]]],
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      },
+      "paint": {
+        "line-color": [
+          "match",
+          ["get", "class"],
+          "motorway", "#F7B57E",
+          "trunk", "#F9C784",
+          "primary", "#FCD6A4",
+          "secondary", "#F9F4B8",
+          "#FFFFFF"
+        ],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.8, 15, 5.0, 18, 13.0]
+      }
+    },
+    {
+      "id": "boundary",
+      "type": "line",
+      "source": "openmaptiles",
+      "source-layer": "boundary",
+      "paint": {
+        "line-color": "#B8B4C4",
+        "line-width": 1.0,
+        "line-dasharray": [3, 2]
+      }
+    }
+  ]
+}
