@@ -53,18 +53,9 @@ export default function Fila() {
     setHoje(formatDate(new Date()));
   }, []);
   useEffect(() => {
-    const apiUrl = import.meta.env.VITE_API_URL;
-    if (!apiUrl) {
-      console.error("Variável de ambiente VITE_API_URL não configurada.");
-      setMensagemAviso("Configuração da API ausente. Contate o suporte.");
-      return;
-    }
+    const apiUrl = import.meta.env.VITE_API_URL || "";
 
-    const controller = new AbortController();
-    const baseUrl = apiUrl.replace(/\/+$/, "");
-
-    fetch(`${baseUrl}/fila`, {
-      signal: controller.signal,
+    fetch(`${apiUrl}/fila`, {
       headers: {
         Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
       },
@@ -76,18 +67,11 @@ export default function Fila() {
       .then((dados) => {
         if (Array.isArray(dados)) {
           setFilas(dados);
-        } else {
-          console.error("Formato inesperado na resposta da API:", dados);
-          setMensagemAviso("Erro ao processar dados da fila.");
         }
       })
-      .catch((erro: unknown) => {
-        if (erro instanceof Error && erro.name === "AbortError") return;
+      .catch((erro) => {
         console.error("Erro ao carregar a fila:", erro);
-        setMensagemAviso("Não foi possível carregar os dados da fila.");
       });
-
-    return () => controller.abort();
   }, []);
   useEffect(() => {
     if (!mensagemAviso) return;
