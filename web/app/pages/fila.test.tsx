@@ -61,13 +61,9 @@ function criarFetchMock(
         const body = JSON.parse(String(init.body)) as { status: string };
         const idMatch = /\/fila\/(\d+)\/status/.exec(urlStr);
         const idNum = idMatch ? Number.parseInt(idMatch[1], 10) : -1;
-        if (body.status === "FINALIZADO" || body.status === "AUSENTE") {
-          atendimentos = atendimentos.filter((item) => item.id !== idNum);
-        } else {
-          atendimentos = atendimentos.map((item) =>
-            item.id === idNum ? { ...item, status: body.status } : item,
-          );
-        }
+        atendimentos = atendimentos.map((item) =>
+          item.id === idNum ? { ...item, status: body.status } : item,
+        );
       } else if (urlStr.includes("/remover")) {
         const idMatch = /\/fila\/(\d+)\/remover/.exec(urlStr);
         const idNum = idMatch ? Number.parseInt(idMatch[1], 10) : -1;
@@ -144,13 +140,15 @@ describe("pages/fila", () => {
     fireEvent.change(campoBusca, { target: { value: "" } });
 
     fireEvent.click(screen.getByText("Dra. Luiza Freitas"));
-    expect(screen.getByText(/Fila de Dra\. Luiza Freitas/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Fila de Dra\. Luiza Freitas/i),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /\+ Nova consulta/i }));
   });
 
-  it("executa ações de chamada, atendimento e pausa com sincronização", async () => {
-    const fetchSpy = criarFetchMock();
+  it("finaliza atendimento, chama próximo e alterna pausa da fila", async () => {
+    criarFetchMock();
 
     render(
       <MemoryRouter>
@@ -166,38 +164,34 @@ describe("pages/fila", () => {
     fireEvent.click(
       screen.getByRole("button", { name: /Finalizar atendimento/i }),
     );
-    expect(
-      screen.getByText(/Nenhum paciente em chamada no momento/i),
-    ).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Nenhum paciente em chamada no momento/i),
+      ).toBeInTheDocument();
+    });
 
     fireEvent.click(screen.getByRole("button", { name: /Chamar próximo/i }));
-    expect(screen.getByText(/Chamando agora/i)).toBeInTheDocument();
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /Iniciar atendimento/i }),
-    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Chamando Carlos Roberto Pereira/i),
+      ).toBeInTheDocument();
+    });
 
     fireEvent.click(screen.getByRole("button", { name: /Pausar fila/i }));
     expect(screen.getByText("Pausada")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Retomar fila/i }));
     expect(screen.queryByText("Pausada")).not.toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        expect.stringContaining("/status"),
-        expect.objectContaining({ method: "PATCH" }),
-      );
-    });
   });
 
-  it("registra ausência e trata erro de sincronização com o backend", async () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    criarFetchMock(
-      mockProfissionais,
-      [mockAtendimentos[1], mockAtendimentos[2]],
-      true,
-    );
+  it("permite iniciar atendimento e registrar ausência para paciente em status CHAMANDO", async () => {
+    const atendimentosChamando = [
+      { ...mockAtendimentos[0], status: "CHAMANDO" },
+      mockAtendimentos[1],
+    ];
+    criarFetchMock(mockProfissionais, atendimentosChamando);
 
     render(
       <MemoryRouter>
@@ -206,17 +200,71 @@ describe("pages/fila", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Carlos Roberto Pereira")).toBeInTheDocument();
+      expect(screen.getByText(/Chamando agora/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Chamar próximo/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Iniciar atendimento/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Atendimento de Beatriz Souza Oliveira iniciado/i),
+      ).toBeInTheDocument();
+    });
+
+    cleanup();
+    criarFetchMock(mockProfissionais, atendimentosChamando);
+
+    render(
+      <MemoryRouter>
+        <Fila />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Registrar ausência/i }),
+      ).toBeInTheDocument();
+    });
+
     fireEvent.click(
       screen.getByRole("button", { name: /Registrar ausência/i }),
     );
 
     await waitFor(() => {
-      expect(consoleSpy).toHaveBeenCalled();
+      expect(
+        screen.getByText(/Ausência de Beatriz Souza Oliveira registrada/i),
+      ).toBeInTheDocument();
     });
+  });
+
+  it("exibe mensagem de erro e mantém paciente na tela quando a API falha", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    criarFetchMock(mockProfissionais, mockAtendimentos, true);
+
+    render(
+      <MemoryRouter>
+        <Fila />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Beatriz Souza Oliveira")).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /Finalizar atendimento/i }),
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Erro ao finalizar atendimento/i),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Beatriz Souza Oliveira")).toBeInTheDocument();
+    expect(consoleSpy).toHaveBeenCalled();
   });
 
   it("executa todas as ações da tabela incluindo subir posição e remover paciente", async () => {
