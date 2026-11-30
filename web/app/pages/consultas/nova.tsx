@@ -15,11 +15,12 @@ import {
   PRIORIDADES,
   consultaCompleta,
   listarEspecialidades,
-  listarProfissionais,
   pacienteCompleto,
   registrarConsulta,
 } from "@/services/consultas";
+import { obterProfissionais } from "@/services/fila";
 import type { DadosConsulta, DadosPaciente } from "@/types/consulta";
+import type { Profissional } from "@/types/fila";
 import {
   apenasDigitos,
   mascararCartaoSus,
@@ -41,6 +42,9 @@ export function meta({}: Route.MetaArgs) {
 export default function NovaConsulta() {
   const navigate = useNavigate();
 
+  const [profissionais, setProfissionais] = useState<Profissional[]>([]);
+  const [erroProfissionais, setErroProfissionais] = useState("");
+
   const [paciente, setPaciente] = useState<DadosPaciente>(PACIENTE_VAZIO);
   const [consulta, setConsulta] = useState<DadosConsulta>(CONSULTA_VAZIA);
 
@@ -51,9 +55,32 @@ export default function NovaConsulta() {
   const [erroCep, setErroCep] = useState("");
 
   const [enviando, setEnviando] = useState(false);
+  const [erroCadastro, setErroCadastro] = useState("");
   const [cadastrada, setCadastrada] = useState(false);
 
-  const profissionais = useMemo(listarProfissionais, []);
+  useEffect(() => {
+    let ativo = true;
+    async function carregarProfissionais() {
+      try {
+        const dados = await obterProfissionais();
+        if (ativo) {
+          setProfissionais(dados);
+        }
+      } catch (erro) {
+        console.error(erro);
+        if (ativo) {
+          setErroProfissionais(
+            "Não foi possível carregar os profissionais disponíveis.",
+          );
+        }
+      }
+    }
+    void carregarProfissionais();
+    return () => {
+      ativo = false;
+    };
+  }, []);
+
   const especialidades = useMemo(
     () => listarEspecialidades(profissionais),
     [profissionais],
@@ -69,7 +96,6 @@ export default function NovaConsulta() {
     !enviando &&
     !cadastrada;
 
-  // Depois do aviso de sucesso, volta para a lista de consultas.
   useEffect(() => {
     if (!cadastrada) return;
     const temporizador = window.setTimeout(() => navigate("/consulta"), 2000);
@@ -105,9 +131,19 @@ export default function NovaConsulta() {
   async function cadastrar() {
     if (!podeCadastrar) return;
 
+    setErroCadastro("");
     setEnviando(true);
-    await registrarConsulta({ paciente, consulta });
-    setCadastrada(true);
+    try {
+      await registrarConsulta({ paciente, consulta });
+      setCadastrada(true);
+    } catch (erro) {
+      console.error(erro);
+      setErroCadastro(
+        "Não foi possível cadastrar a consulta. Tente novamente.",
+      );
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -150,7 +186,10 @@ export default function NovaConsulta() {
               rotulo="Cartão do SUS"
               value={paciente.cartaoSus}
               onChange={(evento) =>
-                alterarPaciente("cartaoSus", mascararCartaoSus(evento.target.value))
+                alterarPaciente(
+                  "cartaoSus",
+                  mascararCartaoSus(evento.target.value),
+                )
               }
               placeholder="000 0000 0000 0000"
               inputMode="numeric"
@@ -161,7 +200,10 @@ export default function NovaConsulta() {
               type="tel"
               value={paciente.telefone}
               onChange={(evento) =>
-                alterarPaciente("telefone", mascararTelefone(evento.target.value))
+                alterarPaciente(
+                  "telefone",
+                  mascararTelefone(evento.target.value),
+                )
               }
               placeholder="(00) 00000-0000"
               autoComplete="off"
@@ -191,7 +233,9 @@ export default function NovaConsulta() {
               <Button
                 variant="secondary"
                 className="h-12 shrink-0 gap-2"
-                onClick={buscarCep}
+                onClick={() => {
+                  void buscarCep();
+                }}
                 disabled={!cepCompleto || buscandoCep}
               >
                 <svg
@@ -213,7 +257,7 @@ export default function NovaConsulta() {
             {erroCep && (
               <p
                 role="alert"
-                className="text-sm text-red-600 dark:text-red-400 sm:col-span-3"
+                className="text-sm text-red-600 sm:col-span-3 dark:text-red-400"
               >
                 {erroCep}
               </p>
@@ -240,6 +284,14 @@ export default function NovaConsulta() {
           textoAjuda="Para realizar o cadastro, preencha todas as informações sobre a consulta."
         >
           <div className="grid gap-6 sm:grid-cols-2">
+            {erroProfissionais && (
+              <p
+                role="alert"
+                className="text-sm text-red-600 sm:col-span-2 dark:text-red-400"
+              >
+                {erroProfissionais}
+              </p>
+            )}
             <CampoSelect
               rotulo="Tipo de Consulta"
               placeholder="Selecione a especialidade"
@@ -255,6 +307,7 @@ export default function NovaConsulta() {
                   profissionalId: "",
                 }))
               }
+              disabled={especialidades.length === 0}
             />
             <CampoSelect
               rotulo="Médico"
@@ -298,6 +351,15 @@ export default function NovaConsulta() {
           </div>
         </SecaoRecolhivel>
 
+        {erroCadastro && (
+          <p
+            role="alert"
+            className="text-right text-sm text-red-600 dark:text-red-400"
+          >
+            {erroCadastro}
+          </p>
+        )}
+
         <div className="flex flex-wrap justify-end gap-4 pb-4">
           <Button
             variant="danger"
@@ -310,15 +372,20 @@ export default function NovaConsulta() {
           <Button
             variant="brand"
             size="lg"
-            onClick={cadastrar}
+            onClick={() => {
+              void cadastrar();
+            }}
             disabled={!podeCadastrar}
           >
-            Cadastrar nova consulta
+            {enviando ? "Cadastrando..." : "Cadastrar nova consulta"}
           </Button>
         </div>
       </div>
 
-      <AvisoSucesso visivel={cadastrada} mensagem="Consulta cadastrada com sucesso!" />
+      <AvisoSucesso
+        visivel={cadastrada}
+        mensagem="Consulta cadastrada com sucesso!"
+      />
     </MainLayout>
   );
 }

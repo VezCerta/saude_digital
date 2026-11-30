@@ -14,6 +14,7 @@ describe("services/fila", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -81,7 +82,8 @@ describe("services/fila", () => {
         .Authorization,
     ).toBeUndefined();
 
-    localStorage.setItem("token", "jwt-teste");
+    localStorage.clear();
+    sessionStorage.setItem("token", "jwt-sessao");
     fetchSpy.mockResolvedValueOnce({
       ok: true,
       json: async () => mockProfissionais,
@@ -90,6 +92,19 @@ describe("services/fila", () => {
     await obterProfissionais();
     expect(
       (fetchSpy.mock.calls[1][1]?.headers as Record<string, string>)
+        .Authorization,
+    ).toBe("Bearer jwt-sessao");
+
+    sessionStorage.clear();
+    localStorage.setItem("token", "jwt-teste");
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockProfissionais,
+    } as Response);
+
+    await obterProfissionais();
+    expect(
+      (fetchSpy.mock.calls[2][1]?.headers as Record<string, string>)
         .Authorization,
     ).toBe("Bearer jwt-teste");
 

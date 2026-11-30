@@ -184,7 +184,7 @@ export default function Fila() {
     if (!ativa?.emChamada) return;
     const paciente = ativa.emChamada.paciente;
     executarAcao(
-      () => atualizarStatusPaciente(paciente.id, "AUSENTE"),
+      () => atualizarStatusPaciente(paciente.id, "CANCELADO"),
       `Ausência de ${paciente.nome} registrada.`,
       "Erro ao registrar ausência. Tente novamente.",
     );

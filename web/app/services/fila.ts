@@ -211,13 +211,21 @@ export function filtrarFilas(
   });
 }
 
-const API_URL =
+export const API_URL =
   import.meta.env.VITE_API_URL ||
   (import.meta.env.MODE === "development" ? "http://localhost:3000" : "");
 
-function obterCabecalhos(): HeadersInit {
-  const token =
+function obterTokenAutenticacao(): string | null {
+  const tokenLocal =
     typeof localStorage !== "undefined" ? localStorage.getItem("token") : null;
+  if (tokenLocal) return tokenLocal;
+  return typeof sessionStorage !== "undefined"
+    ? sessionStorage.getItem("token")
+    : null;
+}
+
+export function obterCabecalhos(): HeadersInit {
+  const token = obterTokenAutenticacao();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -227,7 +235,7 @@ function obterCabecalhos(): HeadersInit {
   return headers;
 }
 
-function formatarHoraChegada(dataHora?: string): string {
+export function formatarHoraChegada(dataHora?: string): string {
   if (!dataHora) return "08:00";
   const data = new Date(dataHora);
   if (Number.isNaN(data.getTime())) return "08:00";
@@ -237,7 +245,7 @@ function formatarHoraChegada(dataHora?: string): string {
   });
 }
 
-function validarIdNumerico(id: string | number): number {
+export function validarIdNumerico(id: string | number): number {
   const idStr = String(id).trim();
   if (!/^\d+$/.test(idStr)) {
     throw new Error(`ID de atendimento inválido: ${id}`);
@@ -294,7 +302,7 @@ export async function obterFilas(): Promise<FilaProfissional[]> {
     );
 
     const aguardando = atendimentosDoProfissional.filter(
-      (item) => item.status === "AGUARDANDO",
+      (item) => item.status === "AGUARDANDO" || item.status === "EM_TRIAGEM",
     );
 
     return {
