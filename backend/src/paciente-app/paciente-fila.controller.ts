@@ -8,7 +8,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 
 import { PacienteAuthGuard } from './paciente-auth.guard.js';
 import { PacienteFilaService } from './paciente-fila.service.js';
@@ -34,11 +34,26 @@ export class PacienteFilaController {
     return this.service.fila(req.pacienteId, profissionalId);
   }
 
+  @Get('estimativa')
+  estimativa(
+    @Req() req: { pacienteId: number },
+    @Query('profissionalId', new ParseIntPipe({ optional: true }))
+    profissionalId?: number,
+  ) {
+    return this.service.estimativa(req.pacienteId, profissionalId);
+  }
+
   @Get('consultas')
   historico(@Req() req: { pacienteId: number }) {
     return this.service.historico(req.pacienteId);
   }
 
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { profissionalId: { type: 'number' } },
+    },
+  })
   @Post('cancelamento')
   solicitarCancelamento(
     @Req() req: { pacienteId: number },

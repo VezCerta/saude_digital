@@ -6,7 +6,12 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
 type Requisicao = { method?: string; path?: string; url?: string };
 
 // Rotas abertas, sem login
-const ROTAS_PUBLICAS = ['GET /', 'POST /auth/login', 'POST /paciente/login'];
+const ROTAS_PUBLICAS = [
+  'GET /',
+  'POST /auth/login',
+  'POST /paciente/login',
+  'POST /paciente/cadastro',
+];
 
 // Guard global: toda rota exige o token do FUNCIONÁRIO, exceto as rotas
 // públicas e as que já declaram o próprio guard (@UseGuards), como as do
@@ -20,10 +25,9 @@ export class AutenticacaoGuard implements CanActivate {
 
   canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<Requisicao>();
-    let normalizado = (request.path ?? request.url ?? '/').split('?')[0];
-    while (normalizado.length > 1 && normalizado.endsWith('/')) {
-      normalizado = normalizado.slice(0, -1);
-    }
+    const caminho = (request.path ?? request.url ?? '/').split('?')[0];
+    const normalizado =
+      caminho.length > 1 ? caminho.replace(/\/+$/, '') : caminho;
 
     if (ROTAS_PUBLICAS.includes(`${request.method} ${normalizado}`)) {
       return true;

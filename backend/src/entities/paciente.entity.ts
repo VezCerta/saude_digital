@@ -34,6 +34,22 @@ export class Paciente {
   @Column({ type: 'varchar', length: 255, nullable: true })
   endereco: string | null;
 
+  @Column({ name: 'cartao_sus', type: 'varchar', length: 15, nullable: true })
+  cartaoSus: string | null;
+
+  @Column({ type: 'varchar', length: 8, nullable: true })
+  cep: string | null;
+
+  // Token do aparelho para notificações push; nunca sai em listagens
+  @Column({
+    name: 'fcm_token',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    select: false,
+  })
+  fcmToken: string | null;
+
   @OneToMany(() => Atendimento, (atendimento) => atendimento.paciente)
   atendimentos: Atendimento[];
 }

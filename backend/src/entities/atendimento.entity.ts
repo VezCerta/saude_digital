@@ -17,6 +17,12 @@ export enum StatusAtendimento {
   CANCELADO = 'CANCELADO',
 }
 
+export enum PrioridadeAtendimento {
+  NORMAL = 'NORMAL',
+  PREFERENCIAL = 'PREFERENCIAL',
+  URGENTE = 'URGENTE',
+}
+
 @Entity('atendimentos')
 export class Atendimento {
   @PrimaryGeneratedColumn()
@@ -31,6 +37,20 @@ export class Atendimento {
     default: StatusAtendimento.AGUARDANDO,
   })
   status: StatusAtendimento;
+
+  @Column({
+    type: 'varchar',
+    length: 15,
+    default: PrioridadeAtendimento.NORMAL,
+  })
+  prioridade: PrioridadeAtendimento;
+
+  @Column({ type: 'boolean', default: false })
+  ausente: boolean;
+
+  // Quando o paciente foi chamado (null = ainda não foi chamado)
+  @Column({ name: 'chamado_em', type: 'timestamp', nullable: true })
+  chamadoEm: Date | null;
 
   @CreateDateColumn({ name: 'data_hora_chegada' })
   dataHoraChegada: Date;

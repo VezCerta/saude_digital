@@ -4,13 +4,18 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, LessThanOrEqual, Repository } from 'typeorm';
 
 import {
   Atendimento,
   StatusAtendimento,
 } from '../entities/atendimento.entity.js';
 import { Profissional } from '../entities/profissional.entity.js';
+import {
+  estimarEsperaMinutos,
+  fimDoDiaHoje,
+  ordenarFila,
+} from '../fila/ordenacao.js';
 import {
   SolicitacaoSaida,
   StatusSolicitacaoSaida,
@@ -77,13 +82,14 @@ export class PacienteFilaService {
     const atendimentos = await this.atendimentoRepository.find({
       where: {
         status: In(STATUS_ATIVOS),
+        dataHoraChegada: LessThanOrEqual(fimDoDiaHoje()),
         profissional: { id: profissional.id },
       },
       relations: { paciente: true },
       order: { dataHoraChegada: 'ASC' },
     });
 
-    const fila = atendimentos.map((atendimento, indice) => ({
+    const fila = ordenarFila(atendimentos).map((atendimento, indice) => ({
       posicao: indice + 1,
       nome: atendimento.paciente?.nome,
       voce: atendimento.paciente?.id === pacienteId,
@@ -97,6 +103,34 @@ export class PacienteFilaService {
       },
       minhaPosicao: fila.find((item) => item.voce)?.posicao ?? null,
       fila,
+    };
+  }
+
+  // RF004: quantas pessoas estão à frente e quanto tempo falta, aproximadamente
+  async estimativa(pacienteId: number, profissionalId?: number) {
+    const dados = await this.fila(pacienteId, profissionalId);
+
+    if (!dados.profissional || dados.minhaPosicao === null) {
+      return {
+        profissional: dados.profissional,
+        minhaPosicao: null,
+        aFrente: null,
+        estimativaMinutos: null,
+      };
+    }
+
+    const profissional = await this.profissionalRepository.findOne({
+      where: { id: dados.profissional.id },
+    });
+
+    return {
+      profissional: dados.profissional,
+      minhaPosicao: dados.minhaPosicao,
+      aFrente: dados.minhaPosicao - 1,
+      estimativaMinutos: estimarEsperaMinutos(
+        dados.minhaPosicao,
+        profissional?.tempoMedioMinutos,
+      ),
     };
   }
 

@@ -86,15 +86,53 @@ describe('PacientesService', () => {
     });
   });
 
-  it('busca por nome ou CPF com o mesmo termo', async () => {
-    const { service, pacienteRepository } = criarServico();
+  describe('busca', () => {
+    const jose = {
+      nome: 'José Almeida',
+      identificador: '111.456.789-22',
+      cartaoSus: null,
+    };
+    const maria = {
+      nome: 'Maria Souza',
+      identificador: '987.654.321-11',
+      cartaoSus: '700000000000001',
+    };
 
-    await service.listar(' maria ');
+    async function buscar(termo: string) {
+      const { service, pacienteRepository } = criarServico();
+      pacienteRepository.find.mockResolvedValue([jose, maria]);
 
-    const { where, order } = pacienteRepository.find.mock.calls[0][0];
-    expect(where).toHaveLength(2);
-    expect(where[0].nome.value).toBe('%maria%');
-    expect(where[1].identificador.value).toBe('%maria%');
-    expect(order).toEqual({ nome: 'ASC' });
+      const resultado = await service.listar(termo);
+
+      return resultado.map((paciente) => paciente.nome);
+    }
+
+    it('ignora acentos e maiúsculas no nome', async () => {
+      expect(await buscar(' JOSE ')).toEqual(['José Almeida']);
+      expect(await buscar('josé')).toEqual(['José Almeida']);
+    });
+
+    it('encontra pelo CPF com ou sem pontuação', async () => {
+      expect(await buscar('98765432111')).toEqual(['Maria Souza']);
+      expect(await buscar('987.654')).toEqual(['Maria Souza']);
+    });
+
+    it('encontra pelo Cartão SUS', async () => {
+      expect(await buscar('7000000000')).toEqual(['Maria Souza']);
+    });
+
+    it('busca sem resultado devolve lista vazia', async () => {
+      expect(await buscar('zzz')).toEqual([]);
+    });
+
+    it('sempre consulta o banco ordenando por nome', async () => {
+      const { service, pacienteRepository } = criarServico();
+
+      await service.listar(' maria ');
+
+      expect(pacienteRepository.find).toHaveBeenCalledWith({
+        order: { nome: 'ASC' },
+      });
+    });
   });
 });

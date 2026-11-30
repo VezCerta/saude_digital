@@ -32,6 +32,7 @@ describe('AutenticacaoGuard (global)', () => {
     ['GET', '/'],
     ['POST', '/auth/login'],
     ['POST', '/paciente/login'],
+    ['POST', '/paciente/cadastro'],
   ])(
     'deixa passar a rota pública %s %s sem pedir token',
     async (method, path) => {
