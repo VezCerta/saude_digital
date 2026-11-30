@@ -1,12 +1,11 @@
 /**
  * Cliente HTTP base para comunicação com APIs backend.
  */
+import { limparToken } from "./auth";
 
 function getApiBaseUrl(): string {
-  if (typeof window === "undefined") {
-    return process.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:3000/api";
-  }
-  return import.meta.env.VITE_API_URL || "/api";
+  const url = import.meta.env.VITE_API_URL || "http://localhost:3000";
+  return url.replace(/\/+$/, "")
 }
 
 export class ApiError extends Error {
@@ -25,7 +24,7 @@ export async function apiClient<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const baseUrl = getApiBaseUrl().replace(/\/+$/, "");
+  const baseUrl = getApiBaseUrl();
   const url = endpoint.startsWith("http") ? endpoint : `${baseUrl}${endpoint}`;
 
   const headers = new Headers(options.headers);
@@ -39,6 +38,9 @@ export async function apiClient<T>(
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      limparToken();
+    }
     let errorData: unknown;
     const rawText = await response.text();
     try {

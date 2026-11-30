@@ -6,8 +6,8 @@ describe("services/api", () => {
     vi.unstubAllEnvs();
   });
 
-  it("usa VITE_API_URL como base e remove barra final extra", async () => {
-    vi.stubEnv("VITE_API_URL", "https://api.saudedigital.test/v1/");
+  it("usa API_URL como base e remove barra final extra", async () => {
+    vi.stubEnv("API_URL", "https://api.saudedigital.test/v1/");
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {
         status: 200,
@@ -34,7 +34,7 @@ describe("services/api", () => {
 
     expect(resultado).toEqual({ ok: true });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/fila");
+    expect(url).toBe("http://localhost:3000/fila");
     expect((init.headers as Headers).get("Content-Type")).toBe("application/json");
   });
 
