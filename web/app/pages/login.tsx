@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
 import { AuthLayout } from "~/layouts/AuthLayout";
 import { TextField } from "~/components/TextField";
+import { login } from "~/services/auth";
+import { ApiError } from "~/services/api";
 
 export function meta() {
   return [{ title: "Saúde Digital | Login" }];
@@ -15,6 +18,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
   function validate() {
     const next: typeof errors = {};
@@ -35,10 +39,21 @@ export default function Login() {
 
     setLoading(true);
     try {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      alert("Login simulado com sucesso! Conecte aqui o seu backend.");
-    } catch {
-      setErrors({ password: "Não foi possível entrar. Tente novamente." });
+      const { accessToken } = await login(email.trim(), password);
+
+      if (remember) {
+        localStorage.setItem("token", accessToken);
+      } else {
+        sessionStorage.setItem("token", accessToken);
+      }
+
+      navigate("/fila");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setErrors({ password: "E-mail ou senha inválidos." });
+      } else {
+        setErrors({ password: "Não foi possível entrar. Tente novamente." });
+      }
     } finally {
       setLoading(false);
     }
@@ -115,10 +130,10 @@ export default function Login() {
 
           <label className="mb-5 flex cursor-pointer items-center gap-2 text-xs text-gray-500">
             <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-                className="size-3.5 rounded border-[#dfe3ec] bg-white accent-[#005a9c] [color-scheme:light]"
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+              className="size-3.5 rounded border-[#dfe3ec] bg-white accent-[#005a9c] [color-scheme:light]"
             />
             Lembrar-me
           </label>
