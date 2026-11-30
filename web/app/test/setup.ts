@@ -1,10 +1,18 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
+
+beforeEach(() => {
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem("token", "token-teste");
+  }
+});
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  if (typeof localStorage !== "undefined") localStorage.clear();
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
 });
 
 if (typeof HTMLDialogElement !== "undefined") {
