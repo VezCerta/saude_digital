@@ -1,6 +1,7 @@
 /**
  * Cliente HTTP base para comunicação com APIs backend.
  */
+import { limparToken } from "./auth";
 
 function getApiBaseUrl(): string {
   if (typeof window === "undefined") {
@@ -39,6 +40,9 @@ export async function apiClient<T>(
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      limparToken();
+    }
     let errorData: unknown;
     const rawText = await response.text();
     try {
