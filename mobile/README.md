@@ -1,5 +1,7 @@
 # 🏥 VezCerta — Saúde Digital
 
+[⬅ Voltar ao README Principal](../README.md)
+
 <p align="center">
   <b>Aplicativo Android moderno para gestão de atendimento em saúde pública e privada.</b>
 </p>
@@ -35,26 +37,28 @@ O **VezCerta** é uma solução mobile desenvolvida em **Android nativo com Jetp
 | :--- | :--- |
 | **Linguagem** | [Kotlin](https://kotlinlang.org/) `2.2.10` |
 | **UI Toolkit** | [Jetpack Compose](https://developer.android.com/jetpack/compose) com Material 3 (`BOM 2026.02.01`) |
-| **Arquitetura** | Modern Android Development (MAD) + Unidirectional Data Flow (UDF) |
+| **Arquitetura** | **MVVM** (Model–View–ViewModel) + Unidirectional Data Flow (UDF) |
 | **Build System** | Android Gradle Plugin `9.4.1` + Version Catalogs (`libs.versions.toml`) |
 | **Design System** | Material Design 3 com identidade visual própria (`ThemeBlue`) |
 | **Compatibilidade** | Min SDK `30` (Android 11) \| Target SDK `37` (Android 16) |
 
 ---
 
-## 📂 Estrutura do Projeto
+## 📂 Estrutura do Projeto (MVVM)
 
-```
+```text
 com.vezcerta.saudedigital/
-├── components/          # Componentes de UI reutilizáveis (TopAppBar, BottomNavigationBar)
-│   ├── NavigationBar.kt # Barra de navegação inferior com suporte a callbacks de estado
-│   └── TopBar.kt        # Barra superior customizada (Saúde Digital)
-├── screens/             # Telas e fluxos principais
-│   ├── fila/            # Gestão da fila de atendimento e estado da UI (HomeUiState)
-│   ├── perfil/          # Tela de perfil do paciente
-│   └── unidades/        # Consulta e busca de unidades de saúde
-├── ui/theme/            # Tema Material 3 (Color, Type, Theme)
-└── MainActivity.kt      # Ponto de entrada, Scaffold principal e controle de navegação
+├── components/                # Componentes de UI reutilizáveis (NavigationBar, TopBar)
+├── network/                   # Camada de rede e sessão (ApiClient, SessionManager)
+├── screens/                   # Telas (Views), ViewModels, UiStates e Repositórios
+│   ├── cadastro/              # CadastroScreen e CadastroConcluidoScreen
+│   ├── changeposition/        # ChangePositionScreen
+│   ├── fila/                  # FilaScreen, FilaViewModel, FilaRepository, HomeUiState, FilaTypes, FilaUtils
+│   ├── login/                 # LoginScreen, LoginViewModel, LoginRepository, LoginUiState, LoginModels
+│   ├── perfil/                # Perfil, PerfilComponents, PerfilUiState
+│   └── unidades/              # Unidades e InfoTable
+├── ui/theme/                  # Tema Material 3 (Color, Type, Theme)
+└── MainActivity.kt            # Ponto de entrada, ViewModelProvider e navegação principal
 ```
 
 ---
@@ -67,14 +71,14 @@ com.vezcerta.saudedigital/
 - Dispositivo físico ou Emulador Android rodando **Android 11 (API 30)** ou superior
 
 ### Passos
-1. **Clonar o repositório:**
+1. **Clonar o monorepo:**
    ```bash
-   git clone https://github.com/seu-usuario/vezcerta.git
-   cd vezcerta
+   git clone https://github.com/VezCerta/saude_digital.git
+   cd saude_digital/mobile
    ```
 
 2. **Abrir no Android Studio:**
-   - Abra o Android Studio, escolha `Open...` e selecione a pasta raiz do projeto.
+   - Abra o Android Studio, escolha `Open...` e selecione a pasta `mobile/` do repositório.
    - Aguarde a sincronização automática do Gradle.
 
 3. **Compilar e Executar:**
@@ -89,14 +93,6 @@ com.vezcerta.saudedigital/
 ## 🎨 Identidade Visual
 
 O projeto utiliza a cor temática **ThemeBlue** (`#0052A5`) como identidade principal, garantindo alto contraste, alinhamento com padrões de saúde digital e conformidade com as diretrizes de acessibilidade e legibilidade.
-
----
-
-## 📄 Licença
-
-Este projeto é disponibilizado sob a licença [MIT](LICENSE).
-
----
 
 <p align="center">
   Desenvolvido com ❤️ para transformar a experiência de saúde digital.

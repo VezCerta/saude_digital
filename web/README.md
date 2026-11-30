@@ -1,5 +1,7 @@
 # Saúde Digital - Frontend (React Router + Tailwind CSS)
 
+[⬅ Voltar ao README Principal](../README.md)
+
 Estrutura organizada por camadas técnicas refinadas para desenvolvimento web em React Router e Tailwind CSS.
 
 ---
@@ -41,25 +43,27 @@ web/
 │   │   │   ├── HeaderBar.tsx
 │   │   │   └── Navbar.tsx
 │   │   ├── AuthLayout.tsx        # Layout das telas de autenticação
-│   │   ├── MainLayout.tsx        # Layout principal (Navbar + HeaderBar + Conteúdo + Footer)
+│   │   ├── MainLayout.tsx        # Layout principal (Navbar + HeaderBar + Conteúdo + Footer + guarda de sessão)
 │   │   └── index.ts
 │   ├── pages/                    # Telas / Páginas registradas em routes.ts
 │   │   ├── auth/
-│   │   │   └── login.tsx         # /login
+│   │   │   └── login.tsx         # / e /login
 │   │   ├── consultas/
 │   │   │   ├── index.tsx         # /consulta
 │   │   │   └── nova.tsx          # /consulta/nova
 │   │   ├── fila.tsx              # /fila
-│   │   ├── home.tsx              # /
 │   │   ├── perfil.tsx            # /perfil
 │   │   └── saidas.tsx            # /saidas
-│   ├── services/                 # Comunicação com APIs e regras de dados
-│   │   ├── api.ts                # Cliente HTTP base (fetch com tratamento de erro)
+│   ├── services/                 # Comunicação com a API e serviços auxiliares
+│   │   ├── api.ts                # Cliente HTTP base (fetch com tratamento de erro e Bearer token)
+│   │   ├── auth.ts               # Autenticação e gestão de sessão
 │   │   ├── cep.ts                # Consulta de endereço via ViaCEP
-│   │   ├── consultas.ts          # Regras e mocks de consultas
-│   │   ├── fila.ts               # Regras e mocks da fila de atendimento
-│   │   ├── solicitacoes.ts       # Regras e mocks de solicitações de saída
+│   │   ├── consultas.ts          # Serviços de consultas
+│   │   ├── fila.ts               # Serviços da fila de atendimento
+│   │   ├── solicitacoes.ts       # Serviços de solicitações de saída
 │   │   └── index.ts
+│   ├── test/
+│   │   └── setup.ts              # Configuração do Vitest + Testing Library
 │   ├── types/                    # Interfaces e tipos TypeScript compartilhados
 │   │   ├── cep.ts
 │   │   ├── consulta.ts

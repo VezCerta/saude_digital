@@ -2,9 +2,9 @@
 
 > **Solução Web e Mobile para gerenciamento, organização e acompanhamento em tempo real das filas de atendimento da UBS Rosália Mota Almeida — Quixeramobim.**
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-trabalho__ES-181717?style=flat&logo=github)](https://github.com/talle5/trabalho_ES)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-VezCerta%2Fsaude__digital-181717?style=flat&logo=github)](https://github.com/VezCerta/saude_digital)
 [![Figma](https://img.shields.io/badge/Figma-Protótipo_Alta_Fidelidade-F24E1E?style=flat&logo=figma)](https://www.figma.com/proto/rKSutBgNt2mCGvUYm8cOHF/Prot%C3%B3tipo-de-Alta-Fidelidade---UBS)
-[![Documento](https://img.shields.io/badge/Doc-Especificação_de_Requisitos_v1.0-blue?style=flat&logo=adobeacrobatreader)](./Documento%20de%20Especificação%20de%20Requisitos.pdf)
+[![Documento v1.1](https://img.shields.io/badge/Doc-Especificação_de_Requisitos_v1.1-blue?style=flat&logo=adobeacrobatreader)](./Documento%20de%20Especificac%CC%A7a%CC%83o%20de%20Requisitos%20v1.1.pdf)
 
 ---
 
@@ -28,74 +28,96 @@ O **Saude Digital** é um sistema projetado para sanar os principais gargalos en
 - Sobrecarga contínua na equipe de recepção e triagem com interrupções frequentes para responder sobre o andamento das filas.
 
 ### ✨ A Solução Proposta
-Uma plataforma unificada composta por:
-1. **Painel Web (Desktop) para Atendentes e Triagem**: autenticação JWT, gestão da fila de espera por profissional e ordem de chegada, cadastro de pacientes e consultas do dia, e aprovação de solicitações de saída.
-2. **Aplicativo Nativo Android (Jetpack Compose) para Pacientes**: interface mobile nativa com login por CPF ou e-mail, consulta da posição na fila por profissional, histórico de atendimentos, solicitação de cancelamento e informações de unidades de saúde.
+Uma plataforma unificada em **monorepo** composta por três frentes integradas:
+1. **Backend API (`backend/`)**: API REST em NestJS com persistência no PostgreSQL via TypeORM e autenticação JWT para clientes Web e Mobile.
+2. **Painel Web Desktop para Atendentes (`web/`)**: interface em React + React Router para gestão da fila por profissional, cadastro de pacientes e consultas, registro de chamadas/ausências e gerenciamento de solicitações de saída.
+3. **Aplicativo Nativo Android para Pacientes (`mobile/`)**: aplicativo em Kotlin e Jetpack Compose seguindo o padrão arquitetural **MVVM**, com login, acompanhamento de posição na fila, histórico/unidades e solicitação de cancelamento.
 
 ---
 
-## 📚 Documentação do Projeto
+## 🏗️ Arquitetura do Sistema
 
-A documentação da **Parte 2 — Figma, Modelos e Arquitetura de Software** foi modularizada para melhor leitura e navegação:
+O projeto adota uma arquitetura **Cliente-Servidor em 3 Camadas** organizada em um único repositório (`VezCerta/saude_digital`):
+
+### 1. Backend — Monólito Modular (`backend/`)
+- **Stack**: NestJS, TypeScript, TypeORM, PostgreSQL, JWT.
+- **Organização por módulos de domínio** (`backend/src/`):
+  - `auth/` — autenticação e emissão/validação de tokens JWT.
+  - `pacientes/` — cadastro e consulta de pacientes.
+  - `consultas/` — registro e gestão de atendimentos/consultas.
+  - `fila/` — ordenação, prioridades, chamada de próximo, pausa e retomada.
+  - `paciente-app/` — endpoints dedicados ao aplicativo do paciente.
+  - `solicitacoes-saida/` — fluxo de solicitação e aprovação/recusa de cancelamento.
+  - `entities/` — entidades persistidas via TypeORM.
+
+### 2. Frontend Web (`web/`)
+- **Stack**: React, React Router (SSR), TypeScript, Vite, Tailwind CSS.
+- **Organização** (`web/app/`):
+  - `pages/` — páginas de autenticação (`auth/login.tsx`), fila (`fila.tsx`), consultas (`consultas/`), saídas (`saidas.tsx`) e perfil (`perfil.tsx`).
+  - `layouts/` — `AuthLayout.tsx` e `MainLayout.tsx` (incluindo verificação de sessão autenticada e redirecionamento para login).
+  - `components/` — componentes reutilizáveis de UI e domínio (`fila/`, `perfil/`, `saidas/`, `ui/`).
+  - `services/` e `types/` — comunicação HTTP com a API e tipagens compartilhadas.
+
+### 3. Aplicativo Mobile — Padrão MVVM (`mobile/`)
+- **Stack**: Kotlin, Jetpack Compose, Android Lifecycle (`ViewModel`).
+- **Camadas MVVM** (`mobile/app/src/main/java/com/vezcerta/saudedigital/`):
+  - **View (`screens/`, `components/`)**: telas e componentes declarativos em Jetpack Compose (`LoginScreen`, `FilaScreen`, `CadastroScreen`, `ChangePositionScreen`, `Perfil`, `Unidades`) que observam o estado exposto pela ViewModel.
+  - **ViewModel (`LoginViewModel`, `FilaViewModel`)**: gerencia os estados reativos da interface, coordena ações do usuário e isola a lógica de apresentação do ciclo de vida das telas.
+  - **Model / Data (`*Repository`, `*UiState`, `network/`)**: modelos de estado (`LoginUiState`, `HomeUiState`, `PerfilUiState`), repositórios (`LoginRepository`, `FilaRepository`) e camada de rede/sessão (`ApiClient`, `SessionManager`).
+
+---
+
+## 📚 Documentação e Diagramas do Projeto
 
 | Documento | Descrição | Principais Tópicos |
 | :--- | :--- | :--- |
-| 🎨 **[Protótipo, Telas e Validação](docs/prototipo-e-interfaces.md)** | Especificação visual completa e evidências com o cliente | • Links interativos no Figma<br>• Paleta de cores e identidade visual<br>• Telas do Módulo Paciente (App Nativo Jetpack Compose)<br>• Telas do Módulo Atendente (Web Desktop)<br>• Validação com técnica de enfermagem |
-| 🧩 **[Diagrama de Classes](docs/diagrama-de-classes.md)** | Modelagem estrutural orientada a objetos | • Diagrama visual e bloco Mermaid<br>• Entidades: `Usuario`, `Profissional`, `Paciente`, `Atendimento`, `Triagem` e `SolicitacaoSaida`<br>• Atributos, operações e relacionamentos |
-| 🔄 **[Diagramas de Atividades](docs/diagramas-de-atividades.md)** | Modelagem dinâmica dos fluxos de processo em raias | • Macrofluxo integrado do atendimento<br>• Cadastro e adição à fila<br>• Visualização remota pelo paciente<br>• Solicitação e gestão de cancelamento<br>• Chamada, comparecimento e baixa |
-| 🏗️ **[Arquitetura e Tecnologias](docs/arquitetura.md)** | Decisões arquiteturais e justificativas técnicas | • Modelo Cliente-Servidor em 3 Camadas<br>• Módulos da API REST em NestJS + TypeORM<br>• Stack tecnológica justificada<br>• Repositórios e submódulos Git |
+| 📄 **[Requisitos v1.1 (Atual)](./Documento%20de%20Especificac%CC%A7a%CC%83o%20de%20Requisitos%20v1.1.pdf)** | Especificação atualizada de requisitos | • Requisitos funcionais e não funcionais<br>• Regras de negócio atualizadas<br>• Histórico: [Versão v1.0](./Documento%20de%20Especifica%C3%A7%C3%A3o%20de%20Requisitos%20v1.0.pdf) |
+| 🎨 **[Protótipo, Telas e Validação](docs/prototipo-e-interfaces.md)** | Especificação visual e evidências com o cliente | • Links interativos no Figma<br>• Paleta de cores e identidade visual<br>• Telas Mobile e Web<br>• Validação com técnica de enfermagem |
+| 🧩 **[Diagrama de Classes](docs/diagrama-de-classes.md)** | Modelagem estrutural orientada a objetos | • Diagrama atualizado (`00-diagrama-de-classes.png`) e Mermaid<br>• Entidades, atributos, operações e relacionamentos |
+| 🔄 **[Diagramas de Atividades](docs/diagramas-de-atividades.md)** | Modelagem dinâmica dos fluxos em raias (UML) | • 8 fluxos atualizados em `docs/diagramas/diagramas-vezcerta/` (`01` a `08`)<br>• Cadastro, visualização, cancelamento, chamada, pausa e prioridade |
+| 🏗️ **[Arquitetura e Tecnologias](docs/arquitetura.md)** | Decisões arquiteturais e stack técnica | • Modelo Cliente-Servidor em 3 Camadas<br>• Módulos da API REST em NestJS + TypeORM |
 
 ---
 
-## 📦 Repositórios do Código-Fonte
+## 📦 Como Clonar e Executar
 
-O desenvolvimento da solução está organizado em três frentes independentes integradas via **Submódulos Git**:
-
-```text
-trabalho_ES/ (Repositório Principal)
-├── trabalho_ES_backend  -> API REST Node.js / NestJS / TypeORM / PostgreSQL
-├── trabalho_ES_web      -> Painel Recepção React / React Router / Vite / Tailwind
-└── trabalho_ES_mobile   -> App Nativo Paciente Kotlin / Jetpack Compose
-```
-
-- ⚙️ **[Backend API](https://github.com/talle5/trabalho_ES_backend)**: API REST em NestJS, persistência no PostgreSQL via TypeORM, autenticação JWT e documentação Swagger.
-- 🖥️ **[Frontend Web](https://github.com/talle5/trabalho_ES_web)**: painel de recepção e triagem voltado para uso desktop.
-- 📱 **[Frontend Mobile](https://github.com/talle5/trabalho_ES_mobile)**: aplicativo nativo Android em Jetpack Compose para acompanhamento autônomo pelos pacientes.
-
-### Como clonar o projeto completo:
+O código-fonte e a documentação estão centralizados neste **monorepo** (sem necessidade de submódulos Git):
 
 ```bash
-git clone --recurse-submodules https://github.com/talle5/trabalho_ES.git
-```
-
-Caso já tenha clonado sem os submódulos:
-```bash
-git submodule update --init --recursive
+git clone https://github.com/VezCerta/saude_digital.git
+cd saude_digital
 ```
 
 ---
 
 ## 📂 Estrutura de Diretórios do Repositório
 
-```bash
-trabalho_ES/
-├── Documento de Especificação de Requisitos.pdf # Documentação de Requisitos (v1.0)
-├── Protótipo de Alta Fidelidade - UBS/          # Exportações das telas do Figma
-│   ├── mobile/                                  # Módulo Paciente (App Nativo Jetpack Compose)
-│   └── web/                                     # Módulo Recepção / Triagem (Web Desktop)
-├── docs/                                        # Documentação modularizada
-│   ├── arquitetura.md                           # Arquitetura, módulos e stack técnica
-│   ├── diagrama-de-classes.md                   # Diagrama de Classes UML e Mermaid
-│   ├── diagramas-de-atividades.md               # Macrofluxo e diagramas de atividades UML
-│   ├── prototipo-e-interfaces.md                # Telas, cores e validação com o cliente
-│   ├── cores/                                   # Amostras das cores da paleta
-│   └── diagramas/                               # Imagens dos diagramas do sistema
-│       ├── diagrama_de_classes.png              # Diagrama de Classes UML
-│       ├── diagrama_de_atividades.png           # Macrofluxo Geral de Atividades
-│       └── Diagrama de atividades /             # Diagramas de Atividades por fluxo (UML)
-├── registro de entrevista.jpeg                  # Evidência da validação com a cliente
-├── trabalho_ES_backend/                         # Submódulo do backend
-├── trabalho_ES_mobile/                          # Submódulo do app mobile
-├── trabalho_ES_web/                             # Submódulo do painel web
-└── README.md                                    # Ponto de entrada da documentação
+```text
+saude_digital/
+├── Documento de Especificação de Requisitos v1.1.pdf # Especificação de requisitos atual (v1.1)
+├── Documento de Especificação de Requisitos v1.0.pdf # Especificação de requisitos anterior (v1.0)
+├── Protótipo de Alta Fidelidade - UBS/               # Exportações das telas do Figma (mobile/ e web/)
+├── registro de entrevista.jpeg                       # Evidência da validação com a cliente
+├── docs/                                             # Documentação modularizada
+│   ├── arquitetura.md                                # Arquitetura, módulos e stack técnica
+│   ├── diagrama-de-classes.md                        # Diagrama de Classes UML e Mermaid
+│   ├── diagramas-de-atividades.md                    # Diagramas de atividades UML por fluxo
+│   ├── prototipo-e-interfaces.md                     # Telas, cores e validação com o cliente
+│   ├── cores/                                        # Amostras das cores da paleta
+│   └── diagramas/
+│       └── diagramas-vezcerta/                       # Diagramas UML atualizados (.png e .asta)
+│           ├── 00-diagrama-de-classes.png
+│           ├── 01-cadastro-e-adicao-a-fila.png
+│           ├── 02-visualizacao-da-fila.png
+│           ├── 03-solicitar-cancelamento.png
+│           ├── 04-gerenciar-solicitacoes-de-cancelamento.png
+│           ├── 05-gerenciamento-de-fila-e-baixa.png
+│           ├── 06-chamar-proximo-e-registrar-ausencia.png
+│           ├── 07-pausar-e-retomar-a-fila.png
+│           ├── 08-alterar-prioridade.png
+│           └── diagramas-vezcerta.asta
+├── backend/                                          # API REST (NestJS + TypeORM + PostgreSQL)
+├── web/                                              # Painel Web Desktop (React + React Router + Tailwind)
+├── mobile/                                           # App Android Nativo (Kotlin + Jetpack Compose + MVVM)
+└── README.md                                         # Ponto de entrada do repositório
 ```

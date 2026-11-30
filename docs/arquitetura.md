@@ -8,27 +8,27 @@
 - [1. Visão Geral e Estilo Arquitetural](#1-visão-geral-e-estilo-arquitetural)
 - [2. Módulos do Sistema](#2-módulos-do-sistema)
 - [3. Tecnologias Utilizadas (Stack Justificada)](#3-tecnologias-utilizadas-stack-justificada)
-- [4. Estrutura de Repositórios e Submódulos](#4-estrutura-de-repositórios-e-submódulos)
+- [4. Estrutura em Monorepo e Camadas dos Clientes](#4-estrutura-em-monorepo-e-camadas-dos-clientes)
 
 ---
 
 ## 1. Visão Geral e Estilo Arquitetural
 
-O sistema **Saude Digital** adota o padrão **Cliente-Servidor em Três Camadas**, separando com clareza as interfaces de apresentação, a lógica de negócio via API REST e a camada de persistência de dados:
+O sistema **Saude Digital** é organizado em **monorepo** (`VezCerta/saude_digital`) e adota o padrão **Cliente-Servidor em Três Camadas**, separando as interfaces de apresentação (Web e Mobile em **MVVM**), a lógica de negócio via API REST (NestJS) e a camada de persistência de dados:
 
 ```mermaid
 flowchart TD
     subgraph Frontend["CAMADA DE FRONT-END"]
         direction LR
-        Mobile["Módulo Paciente - Mobile (Kotlin + Jetpack Compose)"]
-        Web["Módulo Recepção - Web (React + Tailwind)"]
+        Mobile["Módulo Paciente - Mobile (Kotlin + Jetpack Compose + MVVM)"]
+        Web["Módulo Recepção - Web (React + React Router + Tailwind)"]
     end
 
     subgraph Backend["CAMADA DE BACK-END"]
         direction TB
         API["Node.js + TypeScript + NestJS"]
-        Auth["Auth (JWT + bcryptjs)"]
-        Fila["Gestão de Fila e Consultas"]
+        Auth["Auth & Paciente App (JWT + bcryptjs)"]
+        Fila["Gestão de Fila, Consultas e Pacientes"]
         Saida["Solicitações de Saída"]
         API --- Auth
         API --- Fila
@@ -79,25 +79,20 @@ O back-end em **NestJS** foi modularizado para simplificar o desenvolvimento ind
 | **Autenticação e Segurança** | **JWT (`@nestjs/jwt`) + `bcryptjs`** | Emissão de tokens stateless para separar rotas de funcionários (`JwtAuthGuard`) e pacientes (`PacienteAuthGuard`), com senhas protegidas por hash bcrypt. |
 | **Banco de Dados** | **PostgreSQL** | SGBD relacional robusto, confiável e compatível com transações ACID essenciais para consistência de filas e histórico de atendimentos. |
 | **ORM** | **TypeORM (`@nestjs/typeorm`)** | Mapeamento objeto-relacional integrado ao NestJS para modelagem das entidades e consultas tipadas sobre o esquema SQL do PostgreSQL. |
-| **Testes Automatizados** | **Vitest + Supertest** | Suíte rápida para testes unitários dos serviços/guards e testes end-to-end (E2E) das rotas da API. |
+| **Testes Automatizados** | **Vitest + Supertest + Testing Library** | Suíte rápida para testes unitários no backend e no frontend web (`vitest`) e testes end-to-end (E2E) das rotas da API. |
 
 ---
 
-## 4. Estrutura de Repositórios e Submódulos
+## 4. Estrutura em Monorepo e Camadas dos Clientes
 
-O código-fonte da solução está distribuído em submódulos Git integrados a este repositório principal:
+O código-fonte está unificado no repositório [`VezCerta/saude_digital`](https://github.com/VezCerta/saude_digital) em três diretórios principais:
 
-| Repositório / Submódulo | Descrição | Tecnologia | Link |
-| :--- | :--- | :--- | :--- |
-| **`trabalho_ES_backend`** | API REST e persistência no PostgreSQL | Node.js / NestJS / TypeORM / PostgreSQL / JWT | [GitHub Repo](https://github.com/talle5/trabalho_ES_backend) |
-| **`trabalho_ES_web`** | Painel administrativo da Recepção/Triagem | React / React Router / Vite / Tailwind CSS | [GitHub Repo](https://github.com/talle5/trabalho_ES_web) |
-| **`trabalho_ES_mobile`** | Aplicativo Android nativo para os Pacientes | Kotlin / Jetpack Compose / Material 3 | [GitHub Repo](https://github.com/talle5/trabalho_ES_mobile) |
-
-Para clonar o projeto completo com todos os submódulos:
-
-```bash
-git clone --recurse-submodules https://github.com/talle5/trabalho_ES.git
-```
+- **`backend/` (Monólito Modular NestJS)**: organizado por módulos de domínio (`auth`, `pacientes`, `consultas`, `fila`, `paciente-app`, `solicitacoes-saida`, `entities`).
+- **`web/` (Painel Web Desktop)**: estruturado em `pages/` (rotas registradas em `routes.ts`), `layouts/` (`AuthLayout.tsx` e `MainLayout.tsx` com verificação de autenticação e redirecionamento para login), `components/`, `services/`, `types/` e `utils/`.
+- **`mobile/` (App Nativo Android — Padrão MVVM)**:
+  - **View (`screens/`, `components/`)**: telas e componentes declarativos em Jetpack Compose (`LoginScreen`, `FilaScreen`, `CadastroScreen`, `ChangePositionScreen`, `Perfil`, `Unidades`).
+  - **ViewModel (`LoginViewModel`, `FilaViewModel`)**: mantém e expõe o estado reativo da interface, isolando a lógica de apresentação do ciclo de vida da UI.
+  - **Model / Data (`*Repository`, `*UiState`, `network/`)**: contratos de estado (`LoginUiState`, `HomeUiState`, `PerfilUiState`), repositórios (`LoginRepository`, `FilaRepository`) e cliente HTTP/gerenciamento de sessão (`ApiClient`, `SessionManager`).
 
 ---
 
