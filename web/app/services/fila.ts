@@ -14,11 +14,6 @@ export type {
 
 export const SOLICITACOES_PENDENTES_MOCK = 2;
 
-const emAmbienteDeTeste =
-  (typeof process !== "undefined" &&
-    (process.env.NODE_ENV === "test" || process.env.VITEST === "true")) ||
-  (typeof import.meta !== "undefined" && import.meta.env?.MODE === "test");
-
 interface PacienteBase {
   id: string;
   nome: string;
@@ -229,10 +224,6 @@ function obterCabecalhos(): HeadersInit {
 }
 
 export async function obterProfissionais(): Promise<Profissional[]> {
-  if (emAmbienteDeTeste) {
-    return obterFilasMock().map((item) => item.profissional);
-  }
-
   const resposta = await fetch(`${API_URL}/fila/profissionais`, {
     headers: obterCabecalhos(),
   });
@@ -249,10 +240,6 @@ export async function obterProfissionais(): Promise<Profissional[]> {
 }
 
 export async function obterFilas(): Promise<FilaProfissional[]> {
-  if (emAmbienteDeTeste) {
-    return obterFilasMock();
-  }
-
   const [resProfissionais, resAtendimentos] = await Promise.all([
     fetch(`${API_URL}/fila/profissionais`, { headers: obterCabecalhos() }),
     fetch(`${API_URL}/fila`, { headers: obterCabecalhos() }),
@@ -331,10 +318,8 @@ export async function atualizarStatusPaciente(
   id: string | number,
   status: string,
 ): Promise<void> {
-  if (emAmbienteDeTeste) return;
-
   const idNumerico =
-    typeof id === "string" ? parseInt(id.replace(/\D/g, ""), 10) : id;
+    typeof id === "string" ? Number.parseInt(id.replace(/\D/g, ""), 10) : id;
   if (!idNumerico || Number.isNaN(idNumerico)) return;
 
   const resposta = await fetch(`${API_URL}/fila/${idNumerico}/status`, {
@@ -350,10 +335,8 @@ export async function atualizarStatusPaciente(
 export async function removerPacienteDaFila(
   id: string | number,
 ): Promise<void> {
-  if (emAmbienteDeTeste) return;
-
   const idNumerico =
-    typeof id === "string" ? parseInt(id.replace(/\D/g, ""), 10) : id;
+    typeof id === "string" ? Number.parseInt(id.replace(/\D/g, ""), 10) : id;
   if (!idNumerico || Number.isNaN(idNumerico)) return;
 
   const resposta = await fetch(`${API_URL}/fila/${idNumerico}/remover`, {

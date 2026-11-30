@@ -80,7 +80,7 @@ export default function Fila() {
 
   useEffect(() => {
     if (!emAmbienteDeTeste) {
-      carregarDadosFila();
+      void carregarDadosFila();
     }
   }, []);
 
@@ -151,7 +151,7 @@ export default function Fila() {
 
   function chamarProximo() {
     if (!ativa || ativa.pausada || ativa.pacientes.length === 0) return;
-    chamarPaciente(ativa.pacientes[0]);
+    void chamarPaciente(ativa.pacientes[0]);
   }
 
   async function iniciarAtendimento() {
