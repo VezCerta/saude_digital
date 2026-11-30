@@ -7,7 +7,7 @@ describe("services/api", () => {
   });
 
   it("usa API_URL como base e remove barra final extra", async () => {
-    vi.stubEnv("API_URL", "https://api.saudedigital.test/v1/");
+    vi.stubEnv("VITE_API_URL", "https://api.saudedigital.test/v1/");
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {
         status: 200,

@@ -1,76 +1,101 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { CampoTexto } from "@/components/ui/CampoTexto";
 import { AvisoSucesso } from "@/components/ui/AvisoSucesso";
-import { mascararTelefone } from "@/utils/mascaras";
+import { ModalAlterarSenha } from "./ModalAlterarSenha";
+import { apenasDigitos, mascararTelefone } from "@/utils/mascaras";
+import type { DadosEditaveisPerfil, PerfilUsuario } from "@/types/perfil";
 import { cn } from "@/utils";
 
-type Atendente = {
-  nome: string;
-  nomeSocial: string;
-  email: string;
-  telefone: string;
-  cpf: string;
-  nascimento: string;
-  funcao: string;
-  setor: string;
-  matricula: string;
-  unidade: string;
-  perfilAcesso: string;
-  avatarUrl?: string;
-};
-
-// Dados fictícios (ambiente de demonstração). Depois virão da API.
-const DADOS_DEMO: Atendente = {
-  nome: "Mariana Costa Ferreira",
-  nomeSocial: "Mariana",
-  email: "mariana.ferreira@example.com",
-  telefone: "11900000000",
-  cpf: "***.***.***-00",
-  nascimento: "14/08/1992",
-  funcao: "Atendente",
-  setor: "Recepção",
-  matricula: "ATD-0042",
-  unidade: "UBS CENTRO",
-  perfilAcesso: "atendente",
-};
-
-type DadosEditaveis = Pick<Atendente, "nome" | "email" | "telefone" | "nomeSocial">;
-
 type Props = {
-  atendente?: Atendente;
-  onSalvar?: (dados: DadosEditaveis) => void;
-  onAlterarSenha?: () => void;
+  perfil: PerfilUsuario;
+  /** Deve rejeitar com um `Error` cuja mensagem será exibida no formulário. */
+  onSalvar: (dados: DadosEditaveisPerfil) => Promise<void>;
+  onAlterarSenha: (senhaAtual: string, novaSenha: string) => Promise<void>;
 };
 
-export function PerfilAtendente({
-  atendente = DADOS_DEMO,
-  onSalvar,
-  onAlterarSenha,
-}: Props) {
-  const inicial: DadosEditaveis = {
-    nome: atendente.nome,
-    email: atendente.email,
-    telefone: mascararTelefone(atendente.telefone),
-    nomeSocial: atendente.nomeSocial,
+const EMAIL_REGEX = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+
+function paraFormulario(perfil: PerfilUsuario): DadosEditaveisPerfil {
+  return {
+    nome: perfil.nome,
+    email: perfil.email,
+    telefone: mascararTelefone(perfil.telefone ?? ""),
+    nomeSocial: perfil.nomeSocial ?? "",
   };
-  const [form, setForm] = useState<DadosEditaveis>(inicial);
-  const [avisoVisivel, setAvisoVisivel] = useState(false);
+}
+
+/** "1992-08-14" -> "14/08/1992", sem `Date` para o fuso não mudar o dia. */
+function formatarNascimento(data: string | null): string {
+  if (!data) return "Não informado";
+  const [ano, mes, dia] = data.slice(0, 10).split("-");
+  return `${dia}/${mes}/${ano}`;
+}
+
+function validar({ nome, email, telefone }: DadosEditaveisPerfil): string {
+  if (!nome.trim()) return "Informe seu nome completo.";
+  if (!EMAIL_REGEX.test(email.trim())) return "Digite um e-mail válido.";
+  const digitos = apenasDigitos(telefone).length;
+  if (digitos > 0 && digitos < 10) return "Informe o telefone com DDD.";
+  return "";
+}
+
+export function PerfilAtendente({ perfil, onSalvar, onAlterarSenha }: Props) {
+  const { vinculo } = perfil;
+  const [form, setForm] = useState(() => paraFormulario(perfil));
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [modalSenhaAberto, setModalSenhaAberto] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  // Reflete no formulário o que o back-end devolveu (ex.: e-mail normalizado).
+  // É feito durante a renderização para o formulário nunca ficar defasado.
+  const [perfilExibido, setPerfilExibido] = useState(perfil);
+  if (perfil !== perfilExibido) {
+    setPerfilExibido(perfil);
+    setForm(paraFormulario(perfil));
+  }
 
   // Esconde o aviso de sucesso depois de 3 segundos
   useEffect(() => {
-    if (!avisoVisivel) return;
-    const timer = setTimeout(() => setAvisoVisivel(false), 3000);
+    if (!aviso) return;
+    const timer = setTimeout(() => setAviso(""), 3000);
     return () => clearTimeout(timer);
-  }, [avisoVisivel]);
+  }, [aviso]);
 
-  function atualizar(campo: keyof DadosEditaveis, valor: string) {
+  function atualizar(campo: keyof DadosEditaveisPerfil, valor: string) {
     setForm((f) => ({ ...f, [campo]: valor }));
+    setErro("");
   }
 
-  function handleSubmit(e: FormEvent) {
+  function cancelar() {
+    setForm(paraFormulario(perfil));
+    setErro("");
+  }
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    onSalvar?.(form); // TODO: integrar com app/services (API)
-    setAvisoVisivel(true);
+    const invalido = validar(form);
+    if (invalido) {
+      setErro(invalido);
+      return;
+    }
+
+    setErro("");
+    setAviso("");
+    setSalvando(true);
+    try {
+      await onSalvar(form);
+      setAviso("Alterações salvas com sucesso.");
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Não foi possível salvar.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function confirmarSenha(senhaAtual: string, novaSenha: string) {
+    await onAlterarSenha(senhaAtual, novaSenha);
+    setAviso("Senha alterada com sucesso.");
   }
 
   return (
@@ -83,23 +108,23 @@ export function PerfilAtendente({
       {/* Cabeçalho do perfil */}
       <section className="mb-6 flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between dark:border-gray-700 dark:bg-gray-900">
         <div className="flex items-center gap-4">
-          <Avatar nome={atendente.nome} url={atendente.avatarUrl} />
+          <Avatar nome={perfil.nome} />
           <div>
-            <h2 className="text-lg font-semibold">{atendente.nome}</h2>
+            <h2 className="text-lg font-semibold">{perfil.nome}</h2>
             <p className="text-sm text-gray-700 dark:text-gray-300">
-              {atendente.funcao} · {atendente.setor}
+              {vinculo.funcao} · {vinculo.setor}
             </p>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-              Perfil de acesso: {atendente.perfilAcesso}
+              Perfil de acesso: {perfil.perfilAcesso}
             </p>
           </div>
         </div>
 
         <div className="border-t border-gray-200 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6 dark:border-gray-700">
           <p className="text-xs text-gray-500 dark:text-gray-400">Unidade de atendimento</p>
-          <p className="text-sm font-semibold">{atendente.unidade}</p>
+          <p className="text-sm font-semibold">{vinculo.unidade}</p>
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Matrícula: {atendente.matricula}
+            Matrícula: {vinculo.matricula}
           </p>
         </div>
       </section>
@@ -110,23 +135,24 @@ export function PerfilAtendente({
           titulo="Dados pessoais e de contato"
           subtitulo="Edite as informações abaixo e salve suas alterações."
         >
-          <form onSubmit={handleSubmit}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className="grid gap-4 sm:grid-cols-2">
               <CampoTexto
                 rotulo="Nome completo"
+                maxLength={150}
                 className="sm:col-span-2"
                 value={form.nome}
                 onChange={(e) => atualizar("nome", e.target.value)}
               />
 
               <div className="relative">
-                <CampoTexto rotulo="CPF" value={atendente.cpf} readOnly />
+                <CampoTexto rotulo="CPF" value={perfil.cpf ?? "Não informado"} readOnly />
                 <IconeCadeado className="absolute right-4 bottom-4.25" />
               </div>
               <div className="relative">
                 <CampoTexto
                   rotulo="Data de nascimento"
-                  value={atendente.nascimento}
+                  value={formatarNascimento(perfil.dataNascimento)}
                   readOnly
                 />
                 <IconeCadeado className="absolute right-4 bottom-4.25" />
@@ -135,6 +161,7 @@ export function PerfilAtendente({
               <CampoTexto
                 rotulo="E-mail"
                 type="email"
+                maxLength={150}
                 className="sm:col-span-2"
                 value={form.email}
                 onChange={(e) => atualizar("email", e.target.value)}
@@ -148,6 +175,7 @@ export function PerfilAtendente({
               />
               <CampoTexto
                 rotulo="Nome social (opcional)"
+                maxLength={100}
                 value={form.nomeSocial}
                 onChange={(e) => atualizar("nomeSocial", e.target.value)}
               />
@@ -158,22 +186,30 @@ export function PerfilAtendente({
               responsável pela unidade.
             </p>
 
+            {erro && (
+              <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+                {erro}
+              </p>
+            )}
+
             <div className="mt-5 flex items-center justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
               <button
                 type="button"
-                onClick={() => setForm(inicial)}
+                onClick={cancelar}
+                disabled={salvando}
                 className="h-10 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:hover:bg-gray-800"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#005b96] px-4 text-sm font-semibold text-white hover:bg-[#004a7a]"
+                disabled={salvando}
+                className="disabled:cursor-wait disabled:opacity-70 inline-flex h-10 items-center gap-2 rounded-lg bg-[#005b96] px-4 text-sm font-semibold text-white hover:bg-[#004a7a]"
               >
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M5 12l5 5L20 7" />
                 </svg>
-                Salvar alterações
+                {salvando ? "Salvando..." : "Salvar alterações"}
               </button>
             </div>
           </form>
@@ -186,10 +222,10 @@ export function PerfilAtendente({
             subtitulo="Informações do seu cadastro na unidade."
           >
             <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
-              <Info rotulo="Unidade" valor={atendente.unidade} className="col-span-2" />
-              <Info rotulo="Função" valor={atendente.funcao} />
-              <Info rotulo="Matrícula" valor={atendente.matricula} />
-              <Info rotulo="Setor" valor={atendente.setor} className="col-span-2" />
+              <Info rotulo="Unidade" valor={vinculo.unidade} className="col-span-2" />
+              <Info rotulo="Função" valor={vinculo.funcao} />
+              <Info rotulo="Matrícula" valor={vinculo.matricula} />
+              <Info rotulo="Setor" valor={vinculo.setor} className="col-span-2" />
             </dl>
             <p className="mt-4 flex items-start gap-2 border-t border-gray-200 pt-3 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
               <IconeCadeado className="mt-0.5" />O vínculo é definido pela unidade e não
@@ -203,7 +239,7 @@ export function PerfilAtendente({
             </p>
             <button
               type="button"
-              onClick={onAlterarSenha}
+              onClick={() => setModalSenhaAberto(true)}
               className="mt-4 inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-[#005b96] hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-blue-300 dark:hover:bg-gray-800"
             >
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -224,7 +260,12 @@ export function PerfilAtendente({
         Ambiente de demonstração. Todos os dados deste perfil são fictícios.
       </p>
 
-      <AvisoSucesso visivel={avisoVisivel} mensagem="Alterações salvas com sucesso." />
+      <ModalAlterarSenha
+        aberto={modalSenhaAberto}
+        onConfirmar={confirmarSenha}
+        onFechar={() => setModalSenhaAberto(false)}
+      />
+      <AvisoSucesso visivel={Boolean(aviso)} mensagem={aviso} />
     </div>
   );
 }
@@ -268,7 +309,7 @@ function Info({
   );
 }
 
-function Avatar({ nome, url }: { nome: string; url?: string }) {
+function Avatar({ nome }: { nome: string }) {
   const iniciais = nome
     .split(" ")
     .filter(Boolean)
@@ -277,9 +318,7 @@ function Avatar({ nome, url }: { nome: string; url?: string }) {
     .join("")
     .toUpperCase();
 
-  return url ? (
-    <img src={url} alt={nome} className="size-16 rounded-full object-cover" />
-  ) : (
+  return (
     <span
       aria-hidden="true"
       className="grid size-16 place-items-center rounded-full bg-blue-100 text-lg font-semibold text-[#005b96] dark:bg-blue-950 dark:text-blue-200"
