@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.vezcerta.saudedigital"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.vezcerta.saudedigital"

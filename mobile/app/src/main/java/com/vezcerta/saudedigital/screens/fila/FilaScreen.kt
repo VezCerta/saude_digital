@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,90 +24,24 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable
-fun getDoctorIcon(silhouetteColor: Color, stethoscopeColor: Color): ImageVector {
-    return remember(silhouetteColor, stethoscopeColor) {
-        ImageVector.Builder(
-            name = "Doctor",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            path(fill = SolidColor(silhouetteColor)) {
-                moveTo(12f, 3f)
-                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 11f)
-                arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 3f)
-                close()
-                moveTo(12f, 13f)
-                curveTo(7.33f, 13f, 2f, 15.33f, 2f, 20f)
-                lineTo(2f, 22f)
-                lineTo(22f, 22f)
-                lineTo(22f, 20f)
-                curveTo(22f, 15.33f, 16.67f, 13f, 12f, 13f)
-                close()
-            }
-            path(
-                stroke = SolidColor(stethoscopeColor),
-                strokeLineWidth = 1.5f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round
-            ) {
-                moveTo(8.5f, 15f)
-                curveTo(8.5f, 18.5f, 15.5f, 18.5f, 15.5f, 15f)
-                moveTo(12f, 17.5f)
-                lineTo(12f, 19f)
-            }
-            path(fill = SolidColor(stethoscopeColor)) {
-                moveTo(12f, 21.5f)
-                arcTo(1.5f, 1.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 18.5f)
-                arcTo(1.5f, 1.5f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 21.5f)
-                close()
-            }
-        }.build()
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 fun FilaScreen(
+    viewModel: FilaViewModel,
     modifier: Modifier = Modifier
 ) {
-    var selectedTabIndex by remember { mutableStateOf(0) }
-    val tabs = listOf("Dra. Cristiane Cardoso", "Dr. Márcio Gomes")
-
-    val filaDraCristiane = listOf(
-        PacienteFila("Maria Rita", false),
-        PacienteFila("João da Silva", true),
-        PacienteFila("Ana Clara", false),
-        PacienteFila("Carlos Eduardo", false)
-    )
-
-    val filaDrMarcio = listOf(
-        PacienteFila("Roberto Alves", false),
-        PacienteFila("Fernanda Costa", false),
-        PacienteFila("João da Silva", true),
-        PacienteFila("Juliana Mendes", false)
-    )
-
-    val filaAtual = if (selectedTabIndex == 0) filaDraCristiane else filaDrMarcio
+    val abas by viewModel.abas.collectAsState()
+    val fila by viewModel.fila.collectAsState()
+    val abasList = abas.values.toList()
 
     Column(
         modifier = modifier
@@ -116,19 +49,20 @@ fun FilaScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         PrimaryTabRow(
-            selectedTabIndex = selectedTabIndex,
+            selectedTabIndex = viewModel.selectedTabIndex,
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary
         ) {
-            tabs.forEachIndexed { index, title ->
+            abasList.forEachIndexed { index, title ->
+                val isSelected = viewModel.selectedTabIndex == index
                 Tab(
-                    selected = selectedTabIndex == index,
-                    onClick = { selectedTabIndex = index },
+                    selected = isSelected,
+                    onClick = { viewModel.mudarFila(index) },
                     text = {
                         Text(
                             text = title,
-                            color = if (selectedTabIndex == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
                     }
                 )
@@ -159,7 +93,7 @@ fun FilaScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = tabs[selectedTabIndex],
+                    text = abasList.getOrElse(viewModel.selectedTabIndex) { "" },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -202,9 +136,10 @@ fun FilaScreen(
                 )
 
                 LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                    itemsIndexed(filaAtual) { index, paciente ->
+                    itemsIndexed(fila) { index, paciente ->
                         val isUsuario = paciente.isUsuario
-                        val bgColor = if (isUsuario) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                        val bgColor =
+                            if (isUsuario) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
 
                         Row(
                             modifier = Modifier
@@ -227,7 +162,10 @@ fun FilaScreen(
                             if (isUsuario) {
                                 Box(
                                     modifier = Modifier
-                                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                        .background(
+                                            MaterialTheme.colorScheme.primary,
+                                            RoundedCornerShape(12.dp)
+                                        )
                                         .padding(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Text(
@@ -274,12 +212,10 @@ fun FilaScreen(
     }
 }
 
-data class PacienteFila(val nome: String, val isUsuario: Boolean)
-
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun FilaScreenPreview() {
     VezCertaTheme {
-        FilaScreen()
+        FilaScreen(viewModel = FilaViewModel())
     }
 }
