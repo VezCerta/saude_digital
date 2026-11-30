@@ -1,6 +1,5 @@
 package com.vezcerta.saudedigital.screens.cadastro
 
-import android.util.Patterns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,22 +11,28 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vezcerta.saudedigital.screens.login.BannerLogo
 import com.vezcerta.saudedigital.screens.login.BotaoAzul
 import com.vezcerta.saudedigital.screens.login.CampoComRotulo
@@ -35,43 +40,51 @@ import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable
 fun CadastroScreen(
-    onEfetuarCadastro: (nome: String, cpf: String, cartaoSus: String, email: String, senha: String) -> Unit,
-    modifier: Modifier = Modifier
+    viewModel: CadastroViewModel,
+    onCadastroConcluido: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var nome by rememberSaveable { mutableStateOf("") }
-    var cpf by rememberSaveable { mutableStateOf("") }
-    var cartaoSus by rememberSaveable { mutableStateOf("") }
-    var email by rememberSaveable { mutableStateOf("") }
-    var senha by rememberSaveable { mutableStateOf("") }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var erroNome by remember { mutableStateOf<String?>(null) }
-    var erroCpf by remember { mutableStateOf<String?>(null) }
-    var erroSus by remember { mutableStateOf<String?>(null) }
-    var erroEmail by remember { mutableStateOf<String?>(null) }
-    var erroSenha by remember { mutableStateOf<String?>(null) }
-
-    fun efetuarCadastro() {
-        erroNome = if (nome.isBlank()) "Informe seu nome completo." else null
-        erroCpf = if (cpf.length != 11) "O CPF tem 11 dígitos." else null
-        erroSus = if (cartaoSus.length != 15) "O Cartão SUS tem 15 dígitos." else null
-        erroEmail = when {
-            email.isBlank() -> "Informe seu e-mail."
-            !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() -> "Digite um e-mail válido."
-            else -> null
-        }
-        erroSenha = if (senha.length < 6) "A senha deve ter ao menos 6 caracteres." else null
-
-        if (listOf(erroNome, erroCpf, erroSus, erroEmail, erroSenha).all { it == null }) {
-            onEfetuarCadastro(nome.trim(), cpf, cartaoSus, email.trim(), senha)
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                CadastroEvent.CadastroRealizado -> onCadastroConcluido()
+            }
         }
     }
 
+    CadastroContent(
+        uiState = uiState,
+        onNomeChange = viewModel::onNomeChange,
+        onCpfChange = viewModel::onCpfChange,
+        onCartaoSusChange = viewModel::onCartaoSusChange,
+        onEmailChange = viewModel::onEmailChange,
+        onSenhaChange = viewModel::onSenhaChange,
+        onAlternarVisibilidadeSenha = viewModel::onAlternarVisibilidadeSenha,
+        onEfetuarCadastro = viewModel::efetuarCadastro,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun CadastroContent(
+    uiState: CadastroUiState,
+    onNomeChange: (String) -> Unit,
+    onCpfChange: (String) -> Unit,
+    onCartaoSusChange: (String) -> Unit,
+    onEmailChange: (String) -> Unit,
+    onSenhaChange: (String) -> Unit,
+    onAlternarVisibilidadeSenha: () -> Unit,
+    onEfetuarCadastro: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()),
     ) {
         BannerLogo()
 
@@ -80,78 +93,123 @@ fun CadastroScreen(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    if (uiState.erroGeral != null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                        ) {
+                            Text(
+                                text = uiState.erroGeral,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
+                    }
+
                     CampoComRotulo(
                         rotulo = "Nome Completo:",
-                        valor = nome,
-                        onValorChange = { nome = it; erroNome = null },
+                        valor = uiState.nome,
+                        onValorChange = onNomeChange,
                         placeholder = "Insira o seu nome completo",
-                        erro = erroNome,
+                        erro = uiState.erroNome,
+                        enabled = !uiState.carregando,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Next
-                        )
+                            imeAction = ImeAction.Next,
+                        ),
                     )
                     CampoComRotulo(
                         rotulo = "CPF:",
-                        valor = cpf,
-                        onValorChange = { cpf = it.filter(Char::isDigit).take(11); erroCpf = null },
+                        valor = uiState.cpf,
+                        onValorChange = onCpfChange,
                         placeholder = "00000000000",
-                        erro = erroCpf,
+                        erro = uiState.erroCpf,
+                        enabled = !uiState.carregando,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next
-                        )
+                            imeAction = ImeAction.Next,
+                        ),
                     )
                     CampoComRotulo(
                         rotulo = "Cartão SUS:",
-                        valor = cartaoSus,
-                        onValorChange = { cartaoSus = it.filter(Char::isDigit).take(15); erroSus = null },
+                        valor = uiState.cartaoSus,
+                        onValorChange = onCartaoSusChange,
                         placeholder = "000000000000000",
-                        erro = erroSus,
+                        erro = uiState.erroSus,
+                        enabled = !uiState.carregando,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
-                            imeAction = ImeAction.Next
-                        )
+                            imeAction = ImeAction.Next,
+                        ),
                     )
                     CampoComRotulo(
                         rotulo = "Email:",
-                        valor = email,
-                        onValorChange = { email = it; erroEmail = null },
+                        valor = uiState.email,
+                        onValorChange = onEmailChange,
                         placeholder = "exemplo@gmail.com",
-                        erro = erroEmail,
+                        erro = uiState.erroEmail,
+                        enabled = !uiState.carregando,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Email,
-                            imeAction = ImeAction.Next
-                        )
+                            imeAction = ImeAction.Next,
+                        ),
                     )
                     CampoComRotulo(
                         rotulo = "Senha:",
-                        valor = senha,
-                        onValorChange = { senha = it; erroSenha = null },
+                        valor = uiState.senha,
+                        onValorChange = onSenhaChange,
                         placeholder = "Insira a sua senha",
-                        erro = erroSenha,
-                        ocultarTexto = true,
+                        erro = uiState.erroSenha,
+                        enabled = !uiState.carregando,
+                        ocultarTexto = !uiState.senhaVisivel,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = onAlternarVisibilidadeSenha,
+                                enabled = !uiState.carregando,
+                            ) {
+                                Icon(
+                                    imageVector = if (uiState.senhaVisivel) {
+                                        Icons.Filled.VisibilityOff
+                                    } else {
+                                        Icons.Filled.Visibility
+                                    },
+                                    contentDescription = if (uiState.senhaVisivel) {
+                                        "Ocultar senha"
+                                    } else {
+                                        "Mostrar senha"
+                                    },
+                                )
+                            }
+                        },
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done
-                        )
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { onEfetuarCadastro() }),
                     )
                 }
             }
 
-            BotaoAzul(texto = "Efetuar Cadastro", onClick = { efetuarCadastro() })
+            BotaoAzul(
+                texto = "Efetuar Cadastro",
+                onClick = onEfetuarCadastro,
+                enabled = !uiState.carregando,
+                carregando = uiState.carregando,
+            )
         }
     }
 }
@@ -160,6 +218,15 @@ fun CadastroScreen(
 @Composable
 private fun CadastroScreenPreview() {
     VezCertaTheme {
-        CadastroScreen(onEfetuarCadastro = { _, _, _, _, _ -> })
+        CadastroContent(
+            uiState = CadastroUiState(nome = "Maria da Silva"),
+            onNomeChange = {},
+            onCpfChange = {},
+            onCartaoSusChange = {},
+            onEmailChange = {},
+            onSenhaChange = {},
+            onAlternarVisibilidadeSenha = {},
+            onEfetuarCadastro = {},
+        )
     }
 }
