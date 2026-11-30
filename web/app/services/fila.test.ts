@@ -13,6 +13,7 @@ import {
 describe("services/fila", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -49,20 +50,20 @@ describe("services/fila", () => {
   it("filtra filas por profissional, especialidade, paciente e chamada ativa", () => {
     const filas = obterFilasMock();
 
-    const porProfissional = filtrarFilas(filas, "clínico geral");
-    expect(porProfissional.length).toBeGreaterThanOrEqual(1);
+    expect(filtrarFilas(filas, "clínico geral").length).toBeGreaterThanOrEqual(
+      1,
+    );
+    expect(filtrarFilas(filas, "carlos").length).toBeGreaterThanOrEqual(1);
+    expect(filtrarFilas(filas, "beatriz").length).toBeGreaterThanOrEqual(1);
+    expect(filtrarFilas(filas, "   ")).toEqual(filas);
+    expect(filtrarFilas(filas, "inexistente999")).toHaveLength(0);
 
-    const porPaciente = filtrarFilas(filas, "carlos");
-    expect(porPaciente.length).toBeGreaterThanOrEqual(1);
-
-    const buscaVazia = filtrarFilas(filas, "   ");
-    expect(buscaVazia).toEqual(filas);
-
-    const semResultado = filtrarFilas(filas, "inexistente999");
-    expect(semResultado).toHaveLength(0);
+    const semChamada = filas.map((f) => ({ ...f, emChamada: null }));
+    expect(filtrarFilas(semChamada, "inexistente999")).toHaveLength(0);
   });
 
-  it("obterProfissionais busca dados da API com sucesso", async () => {
+  it("obterProfissionais busca dados da API com token e trata falhas", async () => {
+    localStorage.setItem("token", "jwt-teste");
     const mockProfissionais = [
       { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
       { id: 2, nome: "Dra. Luiza", cargo: "" },
@@ -77,21 +78,20 @@ describe("services/fila", () => {
     expect(resultado).toHaveLength(2);
     expect(resultado[0].nome).toBe("Dr. Ricardo");
     expect(resultado[1].especialidade).toBe("Geral");
-  });
 
-  it("obterProfissionais lança erro quando a requisição falha", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: false,
     } as Response);
-
     await expect(obterProfissionais()).rejects.toThrow(
       "Erro ao consultar profissionais",
     );
   });
 
-  it("obterFilas monta a estrutura de atendimento e chamada corretamente", async () => {
+  it("obterFilas monta filas completas, com valores padrão e sem chamada ativa", async () => {
     const mockProfissionais = [
       { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
+      { id: 2, nome: "Dra. Luiza", cargo: "" },
+      { id: 3, nome: "Dr. Pedro", cargo: "Cardio" },
     ];
     const mockAtendimentos = [
       {
@@ -106,6 +106,7 @@ describe("services/fila", () => {
         id: 11,
         senha: "A002",
         status: "AGUARDANDO",
+        posicao: 3,
         dataHoraChegada: "2026-11-30T10:05:00Z",
         profissional: { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
         paciente: { id: 101, nome: "Paciente Fila" },
@@ -115,7 +116,12 @@ describe("services/fila", () => {
         senha: "A003",
         status: "AGUARDANDO",
         profissional: { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
-        paciente: { id: 102, nome: "Paciente Sem Hora" },
+      },
+      {
+        id: 13,
+        senha: "A004",
+        status: "EM_ATENDIMENTO",
+        profissional: { id: 3, nome: "Dr. Pedro", cargo: "Cardio" },
       },
     ];
 
@@ -130,31 +136,35 @@ describe("services/fila", () => {
       } as Response);
 
     const filas = await obterFilas();
-    expect(filas).toHaveLength(1);
+    expect(filas).toHaveLength(3);
     expect(filas[0].emChamada?.paciente.nome).toBe("Paciente Chamado");
-    expect(filas[0].pacientes).toHaveLength(2);
-    expect(filas[0].pacientes[0].nome).toBe("Paciente Fila");
+    expect(filas[0].pacientes[0].posicao).toBe(3);
+    expect(filas[0].pacientes[1].nome).toBe("Paciente");
+    expect(filas[0].pacientes[1].chegada).toBe("08:00");
+    expect(filas[1].profissional.especialidade).toBe("Geral");
+    expect(filas[1].emChamada).toBeNull();
+    expect(filas[2].emChamada?.paciente.nome).toBe("Paciente");
+    expect(filas[2].emChamada?.paciente.chegada).toBe("08:00");
   });
 
-  it("obterFilas retorna array vazio quando não há profissionais", async () => {
+  it("obterFilas trata lista vazia e falhas em qualquer uma das requisições", async () => {
     vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => [],
-      } as Response)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => [],
-      } as Response);
+      .mockResolvedValueOnce({ ok: true, json: async () => [] } as Response)
+      .mockResolvedValueOnce({ ok: true, json: async () => [] } as Response);
 
-    const filas = await obterFilas();
-    expect(filas).toEqual([]);
-  });
+    expect(await obterFilas()).toEqual([]);
 
-  it("obterFilas lança erro quando uma das requisições falha", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce({ ok: false } as Response)
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as Response);
+
+    await expect(obterFilas()).rejects.toThrow(
+      "Erro ao consultar dados da fila",
+    );
+
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce({ ok: true, json: async () => [] } as Response)
+      .mockResolvedValueOnce({ ok: false } as Response);
 
     await expect(obterFilas()).rejects.toThrow(
       "Erro ao consultar dados da fila",
@@ -177,6 +187,7 @@ describe("services/fila", () => {
     await expect(
       atualizarStatusPaciente("invalido", "STATUS"),
     ).resolves.toBeUndefined();
+    await expect(atualizarStatusPaciente(0, "STATUS")).resolves.toBeUndefined();
   });
 
   it("removerPacienteDaFila envia PATCH para remoção e trata erros", async () => {
@@ -193,5 +204,6 @@ describe("services/fila", () => {
     );
 
     await expect(removerPacienteDaFila("abc")).resolves.toBeUndefined();
+    await expect(removerPacienteDaFila(0)).resolves.toBeUndefined();
   });
 });
