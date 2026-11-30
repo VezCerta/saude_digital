@@ -64,13 +64,15 @@ export default function Fila() {
   async function carregarDadosFila() {
     try {
       const dados = await obterFilas();
-      setFilas(dados);
-      setProfissionalAtivoId((atual) => {
-        if (atual && dados.some((fila) => fila.profissional.id === atual)) {
-          return atual;
-        }
-        return dados[0]?.profissional.id ?? "";
-      });
+      if (Array.isArray(dados) && dados.length > 0) {
+        setFilas(dados);
+        setProfissionalAtivoId((atual) => {
+          if (atual && dados.some((fila) => fila.profissional.id === atual)) {
+            return atual;
+          }
+          return dados[0]?.profissional.id ?? "";
+        });
+      }
     } catch (erro) {
       console.error(erro);
     } finally {
@@ -79,9 +81,7 @@ export default function Fila() {
   }
 
   useEffect(() => {
-    if (!emAmbienteDeTeste) {
-      void carregarDadosFila();
-    }
+    void carregarDadosFila();
   }, []);
 
   useEffect(() => {
@@ -139,13 +139,11 @@ export default function Fila() {
       ),
     }));
     setMensagemAviso(`Chamando ${pacienteAlvo.nome}.`);
-    if (!emAmbienteDeTeste) {
-      try {
-        await atualizarStatusPaciente(pacienteAlvo.id, "EM_ATENDIMENTO");
-        await carregarDadosFila();
-      } catch (erro) {
-        console.error(erro);
-      }
+    try {
+      await atualizarStatusPaciente(pacienteAlvo.id, "EM_ATENDIMENTO");
+      await carregarDadosFila();
+    } catch (erro) {
+      console.error(erro);
     }
   }
 
@@ -169,13 +167,11 @@ export default function Fila() {
         : fila,
     );
     setMensagemAviso(`Atendimento de ${paciente.nome} iniciado.`);
-    if (!emAmbienteDeTeste) {
-      try {
-        await atualizarStatusPaciente(paciente.id, "EM_ATENDIMENTO");
-        await carregarDadosFila();
-      } catch (erro) {
-        console.error(erro);
-      }
+    try {
+      await atualizarStatusPaciente(paciente.id, "EM_ATENDIMENTO");
+      await carregarDadosFila();
+    } catch (erro) {
+      console.error(erro);
     }
   }
 
@@ -187,13 +183,11 @@ export default function Fila() {
       emChamada: null,
     }));
     setMensagemAviso(`Atendimento de ${paciente.nome} finalizado.`);
-    if (!emAmbienteDeTeste) {
-      try {
-        await atualizarStatusPaciente(paciente.id, "FINALIZADO");
-        await carregarDadosFila();
-      } catch (erro) {
-        console.error(erro);
-      }
+    try {
+      await atualizarStatusPaciente(paciente.id, "FINALIZADO");
+      await carregarDadosFila();
+    } catch (erro) {
+      console.error(erro);
     }
   }
 
@@ -222,13 +216,11 @@ export default function Fila() {
       emChamada: null,
     }));
     setMensagemAviso(`Ausência de ${paciente.nome} registrada.`);
-    if (!emAmbienteDeTeste) {
-      try {
-        await atualizarStatusPaciente(paciente.id, "AUSENTE");
-        await carregarDadosFila();
-      } catch (erro) {
-        console.error(erro);
-      }
+    try {
+      await atualizarStatusPaciente(paciente.id, "AUSENTE");
+      await carregarDadosFila();
+    } catch (erro) {
+      console.error(erro);
     }
   }
 
@@ -263,15 +255,14 @@ export default function Fila() {
       ),
     );
     setMensagemAviso(`${paciente.nome} removido da fila.`);
-    if (!emAmbienteDeTeste) {
-      try {
-        await removerPacienteDaFila(paciente.id);
-        await carregarDadosFila();
-      } catch (erro) {
-        console.error(erro);
-      }
+    try {
+      await removerPacienteDaFila(paciente.id);
+      await carregarDadosFila();
+    } catch (erro) {
+      console.error(erro);
+    } finally {
+      setAlvoRemocao(null);
     }
-    setAlvoRemocao(null);
   }
 
   return (
