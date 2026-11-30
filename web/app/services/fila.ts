@@ -211,16 +211,50 @@ export function filtrarFilas(
   });
 }
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+export const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.MODE === "development" ? "http://localhost:3000" : "");
 
-function obterCabecalhos(): HeadersInit {
-  const token =
-    (typeof localStorage !== "undefined" && localStorage.getItem("token")) ||
-    "";
-  return {
+function obterTokenAutenticacao(): string | null {
+  const tokenLocal =
+    typeof localStorage !== "undefined" ? localStorage.getItem("token") : null;
+  if (tokenLocal) return tokenLocal;
+  return typeof sessionStorage !== "undefined"
+    ? sessionStorage.getItem("token")
+    : null;
+}
+
+export function obterCabecalhos(): HeadersInit {
+  const token = obterTokenAutenticacao();
+  const headers: Record<string, string> = {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${token}`,
   };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
+export function formatarHoraChegada(dataHora?: string): string {
+  if (!dataHora) return "08:00";
+  const data = new Date(dataHora);
+  if (Number.isNaN(data.getTime())) return "08:00";
+  return data.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function validarIdNumerico(id: string | number): number {
+  const idStr = String(id).trim();
+  if (!/^\d+$/.test(idStr)) {
+    throw new Error(`ID de atendimento inválido: ${id}`);
+  }
+  const idNumerico = Number.parseInt(idStr, 10);
+  if (idNumerico <= 0) {
+    throw new Error(`ID de atendimento inválido: ${id}`);
+  }
+  return idNumerico;
 }
 
 export async function obterProfissionais(): Promise<Profissional[]> {
@@ -264,11 +298,11 @@ export async function obterFilas(): Promise<FilaProfissional[]> {
     );
 
     const emAtendimento = atendimentosDoProfissional.find(
-      (item) => item.status === "EM_ATENDIMENTO",
+      (item) => item.status === "EM_ATENDIMENTO" || item.status === "CHAMANDO",
     );
 
     const aguardando = atendimentosDoProfissional.filter(
-      (item) => item.status !== "EM_ATENDIMENTO",
+      (item) => item.status === "AGUARDANDO" || item.status === "EM_TRIAGEM",
     );
 
     return {
@@ -285,29 +319,19 @@ export async function obterFilas(): Promise<FilaProfissional[]> {
               id: String(emAtendimento.id),
               nome: emAtendimento.paciente?.nome || "Paciente",
               posicao: 0,
-              chegada: emAtendimento.dataHoraChegada
-                ? new Date(emAtendimento.dataHoraChegada).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                : "08:00",
+              chegada: formatarHoraChegada(emAtendimento.dataHoraChegada),
               prioridade: "Normal",
             },
             horarioChamada: "00:01",
             consultorio: `Consultório ${prof.id}`,
-            emAtendimento: true,
+            emAtendimento: emAtendimento.status === "EM_ATENDIMENTO",
           }
         : null,
       pacientes: aguardando.map((item, indice) => ({
         id: String(item.id),
         nome: item.paciente?.nome || "Paciente",
         posicao: item.posicao || indice + 1,
-        chegada: item.dataHoraChegada
-          ? new Date(item.dataHoraChegada).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })
-          : "08:00",
+        chegada: formatarHoraChegada(item.dataHoraChegada),
         prioridade: "Normal",
       })),
     };
@@ -318,9 +342,7 @@ export async function atualizarStatusPaciente(
   id: string | number,
   status: string,
 ): Promise<void> {
-  const idNumerico =
-    typeof id === "string" ? Number.parseInt(id.replace(/\D/g, ""), 10) : id;
-  if (!idNumerico || Number.isNaN(idNumerico)) return;
+  const idNumerico = validarIdNumerico(id);
 
   const resposta = await fetch(`${API_URL}/fila/${idNumerico}/status`, {
     method: "PATCH",
@@ -335,9 +357,7 @@ export async function atualizarStatusPaciente(
 export async function removerPacienteDaFila(
   id: string | number,
 ): Promise<void> {
-  const idNumerico =
-    typeof id === "string" ? Number.parseInt(id.replace(/\D/g, ""), 10) : id;
-  if (!idNumerico || Number.isNaN(idNumerico)) return;
+  const idNumerico = validarIdNumerico(id);
 
   const resposta = await fetch(`${API_URL}/fila/${idNumerico}/remover`, {
     method: "PATCH",

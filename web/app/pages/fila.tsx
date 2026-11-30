@@ -68,11 +68,19 @@ export default function Fila() {
     }
   }
 
-  function sincronizarComBackend(acao: () => Promise<void>) {
+  function executarAcao(
+    acao: () => Promise<void>,
+    mensagemSucesso: string,
+    mensagemErro: string,
+  ) {
     void acao()
-      .then(() => carregarDadosFila())
+      .then(async () => {
+        setMensagemAviso(mensagemSucesso);
+        await carregarDadosFila();
+      })
       .catch((erro) => {
         console.error(erro);
+        setMensagemAviso(mensagemErro);
       });
   }
 
@@ -123,20 +131,10 @@ export default function Fila() {
 
   function chamarPaciente(pacienteAlvo: PacienteNaFila) {
     if (!ativa || ativa.pausada) return;
-    atualizarFilaAtiva((fila) => ({
-      ...fila,
-      emChamada: {
-        paciente: pacienteAlvo,
-        horarioChamada: "00:01",
-        consultorio: fila.profissional.consultorio ?? "Consultório 1",
-      },
-      pacientes: numerarPosicoes(
-        fila.pacientes.filter((item) => item.id !== pacienteAlvo.id),
-      ),
-    }));
-    setMensagemAviso(`Chamando ${pacienteAlvo.nome}.`);
-    sincronizarComBackend(() =>
-      atualizarStatusPaciente(pacienteAlvo.id, "EM_ATENDIMENTO"),
+    executarAcao(
+      () => atualizarStatusPaciente(pacienteAlvo.id, "EM_ATENDIMENTO"),
+      `Chamando ${pacienteAlvo.nome}.`,
+      "Erro ao chamar paciente. Tente novamente.",
     );
   }
 
@@ -148,33 +146,20 @@ export default function Fila() {
   function iniciarAtendimento() {
     if (!ativa?.emChamada) return;
     const paciente = ativa.emChamada.paciente;
-    atualizarFilaAtiva((fila) =>
-      fila.emChamada
-        ? {
-            ...fila,
-            emChamada: {
-              ...fila.emChamada,
-              emAtendimento: true,
-            },
-          }
-        : fila,
-    );
-    setMensagemAviso(`Atendimento de ${paciente.nome} iniciado.`);
-    sincronizarComBackend(() =>
-      atualizarStatusPaciente(paciente.id, "EM_ATENDIMENTO"),
+    executarAcao(
+      () => atualizarStatusPaciente(paciente.id, "EM_ATENDIMENTO"),
+      `Atendimento de ${paciente.nome} iniciado.`,
+      "Erro ao iniciar atendimento. Tente novamente.",
     );
   }
 
   function finalizarAtendimento() {
     if (!ativa?.emChamada) return;
     const paciente = ativa.emChamada.paciente;
-    atualizarFilaAtiva((fila) => ({
-      ...fila,
-      emChamada: null,
-    }));
-    setMensagemAviso(`Atendimento de ${paciente.nome} finalizado.`);
-    sincronizarComBackend(() =>
-      atualizarStatusPaciente(paciente.id, "FINALIZADO"),
+    executarAcao(
+      () => atualizarStatusPaciente(paciente.id, "FINALIZADO"),
+      `Atendimento de ${paciente.nome} finalizado.`,
+      "Erro ao finalizar atendimento. Tente novamente.",
     );
   }
 
@@ -198,13 +183,10 @@ export default function Fila() {
   function registrarAusencia() {
     if (!ativa?.emChamada) return;
     const paciente = ativa.emChamada.paciente;
-    atualizarFilaAtiva((fila) => ({
-      ...fila,
-      emChamada: null,
-    }));
-    setMensagemAviso(`Ausência de ${paciente.nome} registrada.`);
-    sincronizarComBackend(() =>
-      atualizarStatusPaciente(paciente.id, "AUSENTE"),
+    executarAcao(
+      () => atualizarStatusPaciente(paciente.id, "CANCELADO"),
+      `Ausência de ${paciente.nome} registrada.`,
+      "Erro ao registrar ausência. Tente novamente.",
     );
   }
 
@@ -225,22 +207,13 @@ export default function Fila() {
 
   function confirmarRemocao() {
     if (!alvoRemocao) return;
-    const { profissional, paciente } = alvoRemocao;
-    setFilas((atual) =>
-      atual.map((fila) =>
-        fila.profissional.id === profissional.id
-          ? {
-              ...fila,
-              pacientes: numerarPosicoes(
-                fila.pacientes.filter((item) => item.id !== paciente.id),
-              ),
-            }
-          : fila,
-      ),
-    );
+    const { paciente } = alvoRemocao;
     setAlvoRemocao(null);
-    setMensagemAviso(`${paciente.nome} removido da fila.`);
-    sincronizarComBackend(() => removerPacienteDaFila(paciente.id));
+    executarAcao(
+      () => removerPacienteDaFila(paciente.id),
+      `${paciente.nome} removido da fila.`,
+      "Erro ao remover paciente da fila. Tente novamente.",
+    );
   }
 
   return (

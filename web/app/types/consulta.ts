@@ -24,3 +24,20 @@ export interface NovaConsulta {
   paciente: DadosPaciente;
   consulta: DadosConsulta;
 }
+
+export type StatusConsulta =
+  | "AGUARDANDO"
+  | "EM_TRIAGEM"
+  | "EM_ATENDIMENTO"
+  | "FINALIZADO"
+  | "CANCELADO";
+
+export interface ConsultaAgendada {
+  id: string;
+  status: StatusConsulta;
+  horario: string;
+  pacienteNome: string;
+  pacienteCpf: string;
+  profissionalId: string | null;
+  profissionalNome: string | null;
+}

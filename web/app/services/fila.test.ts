@@ -14,6 +14,7 @@ describe("services/fila", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   afterEach(() => {
@@ -62,32 +63,58 @@ describe("services/fila", () => {
     expect(filtrarFilas(semChamada, "inexistente999")).toHaveLength(0);
   });
 
-  it("obterProfissionais busca dados da API com token e trata falhas", async () => {
-    localStorage.setItem("token", "jwt-teste");
+  it("obterProfissionais envia Authorization apenas com token e trata falhas", async () => {
     const mockProfissionais = [
       { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
       { id: 2, nome: "Dra. Luiza", cargo: "" },
     ];
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: true,
       json: async () => mockProfissionais,
     } as Response);
 
-    const resultado = await obterProfissionais();
-    expect(resultado).toHaveLength(2);
-    expect(resultado[0].nome).toBe("Dr. Ricardo");
-    expect(resultado[1].especialidade).toBe("Geral");
+    const semToken = await obterProfissionais();
+    expect(semToken).toHaveLength(2);
+    expect(semToken[1].especialidade).toBe("Geral");
+    expect(
+      (fetchSpy.mock.calls[0][1]?.headers as Record<string, string>)
+        .Authorization,
+    ).toBeUndefined();
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
-      ok: false,
+    localStorage.clear();
+    sessionStorage.setItem("token", "jwt-sessao");
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockProfissionais,
     } as Response);
+
+    await obterProfissionais();
+    expect(
+      (fetchSpy.mock.calls[1][1]?.headers as Record<string, string>)
+        .Authorization,
+    ).toBe("Bearer jwt-sessao");
+
+    sessionStorage.clear();
+    localStorage.setItem("token", "jwt-teste");
+    fetchSpy.mockResolvedValueOnce({
+      ok: true,
+      json: async () => mockProfissionais,
+    } as Response);
+
+    await obterProfissionais();
+    expect(
+      (fetchSpy.mock.calls[2][1]?.headers as Record<string, string>)
+        .Authorization,
+    ).toBe("Bearer jwt-teste");
+
+    fetchSpy.mockResolvedValueOnce({ ok: false } as Response);
     await expect(obterProfissionais()).rejects.toThrow(
       "Erro ao consultar profissionais",
     );
   });
 
-  it("obterFilas monta filas completas, com valores padrão e sem chamada ativa", async () => {
+  it("obterFilas filtra apenas AGUARDANDO na fila, distingue CHAMANDO e trata data inválida", async () => {
     const mockProfissionais = [
       { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
       { id: 2, nome: "Dra. Luiza", cargo: "" },
@@ -115,12 +142,27 @@ describe("services/fila", () => {
         id: 12,
         senha: "A003",
         status: "AGUARDANDO",
+        dataHoraChegada: "data-invalida",
         profissional: { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
       },
       {
         id: 13,
         senha: "A004",
-        status: "EM_ATENDIMENTO",
+        status: "FINALIZADO",
+        profissional: { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
+        paciente: { id: 103, nome: "Paciente Finalizado" },
+      },
+      {
+        id: 14,
+        senha: "A005",
+        status: "AUSENTE",
+        profissional: { id: 1, nome: "Dr. Ricardo", cargo: "Clínico Geral" },
+        paciente: { id: 104, nome: "Paciente Ausente" },
+      },
+      {
+        id: 15,
+        senha: "A006",
+        status: "CHAMANDO",
         profissional: { id: 3, nome: "Dr. Pedro", cargo: "Cardio" },
       },
     ];
@@ -138,16 +180,18 @@ describe("services/fila", () => {
     const filas = await obterFilas();
     expect(filas).toHaveLength(3);
     expect(filas[0].emChamada?.paciente.nome).toBe("Paciente Chamado");
+    expect(filas[0].emChamada?.emAtendimento).toBe(true);
+    expect(filas[0].pacientes).toHaveLength(2);
     expect(filas[0].pacientes[0].posicao).toBe(3);
     expect(filas[0].pacientes[1].nome).toBe("Paciente");
     expect(filas[0].pacientes[1].chegada).toBe("08:00");
     expect(filas[1].profissional.especialidade).toBe("Geral");
     expect(filas[1].emChamada).toBeNull();
     expect(filas[2].emChamada?.paciente.nome).toBe("Paciente");
-    expect(filas[2].emChamada?.paciente.chegada).toBe("08:00");
+    expect(filas[2].emChamada?.emAtendimento).toBe(false);
   });
 
-  it("obterFilas trata lista vazia e falhas em qualquer uma das requisições", async () => {
+  it("obterFilas trata lista vazia, erro HTTP e erro de rede", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as Response)
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as Response);
@@ -169,9 +213,15 @@ describe("services/fila", () => {
     await expect(obterFilas()).rejects.toThrow(
       "Erro ao consultar dados da fila",
     );
+
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
+      new Error("Falha de rede"),
+    );
+
+    await expect(obterFilas()).rejects.toThrow("Falha de rede");
   });
 
-  it("atualizarStatusPaciente envia PATCH com status e trata erros", async () => {
+  it("atualizarStatusPaciente valida ID estritamente, envia PATCH e trata erros", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: true,
     } as Response);
@@ -184,13 +234,15 @@ describe("services/fila", () => {
       "Erro ao atualizar status",
     );
 
-    await expect(
-      atualizarStatusPaciente("invalido", "STATUS"),
-    ).resolves.toBeUndefined();
-    await expect(atualizarStatusPaciente(0, "STATUS")).resolves.toBeUndefined();
+    await expect(atualizarStatusPaciente("p-101", "STATUS")).rejects.toThrow(
+      "ID de atendimento inválido",
+    );
+    await expect(atualizarStatusPaciente(0, "STATUS")).rejects.toThrow(
+      "ID de atendimento inválido",
+    );
   });
 
-  it("removerPacienteDaFila envia PATCH para remoção e trata erros", async () => {
+  it("removerPacienteDaFila valida ID estritamente, envia PATCH e trata erros", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: true,
     } as Response);
@@ -203,7 +255,11 @@ describe("services/fila", () => {
       "Erro ao remover da fila",
     );
 
-    await expect(removerPacienteDaFila("abc")).resolves.toBeUndefined();
-    await expect(removerPacienteDaFila(0)).resolves.toBeUndefined();
+    await expect(removerPacienteDaFila("p-20")).rejects.toThrow(
+      "ID de atendimento inválido",
+    );
+    await expect(removerPacienteDaFila(0)).rejects.toThrow(
+      "ID de atendimento inválido",
+    );
   });
 });
