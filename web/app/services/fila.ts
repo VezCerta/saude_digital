@@ -1,12 +1,3 @@
-/**
- * Dados provisórios (mock) da fila de atendimento.
- *
- * O backend (trabalho_ES_backend) ainda não expõe endpoints da fila. Quando
- * existirem, troque apenas a origem dos dados (hoje `obterFilasMock`) por
- * chamadas ao cliente de `@/services/api`; os tipos e as funções de filtro
- * continuam valendo.
- */
-
 import type {
   ChamadaAtiva,
   FilaProfissional,
@@ -21,7 +12,6 @@ export type {
   Profissional,
 };
 
-/** Quantidade de solicitações de saída pendentes (valor provisório). */
 export const SOLICITACOES_PENDENTES_MOCK = 2;
 
 interface PacienteBase {
@@ -41,7 +31,7 @@ interface FilaBase {
   pacientes: PacienteBase[];
 }
 
-const filasBase: FilaBase[] = [
+const filasMockBase: FilaBase[] = [
   {
     profissional: {
       id: "ricardo-mendes",
@@ -68,7 +58,7 @@ const filasBase: FilaBase[] = [
       },
       {
         id: "p-102",
-        nome: "Ana Lima",
+        nome: "Ana Souza Matias",
         chegada: "08:20",
         prioridade: "Normal",
       },
@@ -90,7 +80,7 @@ const filasBase: FilaBase[] = [
     profissional: {
       id: "luiza-freitas",
       nome: "Dra. Luiza Freitas",
-      especialidade: "Dentista",
+      especialidade: "Pediatria",
       consultorio: "Consultório 1",
     },
     emChamada: {
@@ -130,79 +120,29 @@ const filasBase: FilaBase[] = [
       },
     ],
   },
-  {
-    profissional: {
-      id: "pedro-henrique",
-      nome: "Dr. Pedro Henrique",
-      especialidade: "Cardiologista",
-      consultorio: "Consultório 3",
-    },
-    emChamada: null,
-    pacientes: [
-      {
-        id: "p-301",
-        nome: "Eduardo Lima",
-        chegada: "08:05",
-        prioridade: "Idoso 60+",
-      },
-      {
-        id: "p-302",
-        nome: "Helena Duarte",
-        chegada: "08:15",
-        prioridade: "Normal",
-      },
-      {
-        id: "p-303",
-        nome: "Marcos Vinícius Almeida",
-        chegada: "08:22",
-        prioridade: "Normal",
-      },
-      {
-        id: "p-304",
-        nome: "Teresa Cristina Barbosa",
-        chegada: "08:35",
-        prioridade: "Idoso 60+",
-      },
-      {
-        id: "p-305",
-        nome: "Paulo Sérgio Azevedo",
-        chegada: "08:45",
-        prioridade: "Normal",
-      },
-    ],
-  },
-  {
-    profissional: {
-      id: "juliana-silva",
-      nome: "Dra. Juliana Silva",
-      especialidade: "Nutricionista",
-      consultorio: "Consultório 4",
-    },
-    emChamada: null,
-    pacientes: [
-      {
-        id: "p-401",
-        nome: "Camila Rocha",
-        chegada: "08:14",
-        prioridade: "Gestante",
-      },
-      {
-        id: "p-402",
-        nome: "André Luiz Ferreira",
-        chegada: "08:28",
-        prioridade: "Normal",
-      },
-      {
-        id: "p-403",
-        nome: "Renata Martins Costa",
-        chegada: "08:50",
-        prioridade: "Normal",
-      },
-    ],
-  },
 ];
 
-/** Numera os pacientes na ordem em que estão (1º, 2º, 3º...). */
+interface BackendProfissional {
+  id: number;
+  nome: string;
+  cargo: string;
+  registroProfissional?: string | null;
+}
+
+interface BackendAtendimento {
+  id: number;
+  senha: string;
+  status: string;
+  dataHoraChegada?: string;
+  posicao?: number;
+  paciente?: {
+    id: number;
+    nome: string;
+    identificador?: string;
+  };
+  profissional?: BackendProfissional;
+}
+
 export function numerarPosicoes(
   pacientes: {
     id: string;
@@ -220,9 +160,8 @@ export function numerarPosicoes(
   }));
 }
 
-/** Retorna uma cópia nova das filas de exemplo, já com as posições. */
 export function obterFilasMock(): FilaProfissional[] {
-  return filasBase.map((fila) => ({
+  return filasMockBase.map((fila) => ({
     profissional: { ...fila.profissional },
     pausada: false,
     emChamada: fila.emChamada
@@ -239,7 +178,6 @@ export function obterFilasMock(): FilaProfissional[] {
   }));
 }
 
-/** Minúsculas e sem acentos, para a busca ignorar "Antônio" x "antonio". */
 export function normalizarTexto(texto: string): string {
   return texto
     .normalize("NFD")
@@ -247,12 +185,6 @@ export function normalizarTexto(texto: string): string {
     .toLowerCase();
 }
 
-/**
- * Filtra as filas pelo termo de busca.
- * - Se o nome ou a especialidade do profissional combina, a fila inteira aparece.
- * - Caso contrário, aparecem só os pacientes que combinam (com a posição real).
- * - Profissionais sem nenhuma correspondência ficam de fora.
- */
 export function filtrarFilas(
   filas: FilaProfissional[],
   termo: string,
@@ -277,4 +209,141 @@ export function filtrarFilas(
       ? [{ ...fila, pacientes }]
       : [];
   });
+}
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+
+function obterCabecalhos(): HeadersInit {
+  const token =
+    (typeof localStorage !== "undefined" && localStorage.getItem("token")) ||
+    "";
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+}
+
+export async function obterProfissionais(): Promise<Profissional[]> {
+  const resposta = await fetch(`${API_URL}/fila/profissionais`, {
+    headers: obterCabecalhos(),
+  });
+  if (!resposta.ok) {
+    throw new Error("Erro ao consultar profissionais");
+  }
+  const dados: BackendProfissional[] = await resposta.json();
+  return dados.map((item) => ({
+    id: String(item.id),
+    nome: item.nome,
+    especialidade: item.cargo || "Geral",
+    consultorio: `Consultório ${item.id}`,
+  }));
+}
+
+export async function obterFilas(): Promise<FilaProfissional[]> {
+  const [resProfissionais, resAtendimentos] = await Promise.all([
+    fetch(`${API_URL}/fila/profissionais`, { headers: obterCabecalhos() }),
+    fetch(`${API_URL}/fila`, { headers: obterCabecalhos() }),
+  ]);
+
+  if (!resProfissionais.ok || !resAtendimentos.ok) {
+    throw new Error("Erro ao consultar dados da fila");
+  }
+
+  const profissionais: BackendProfissional[] = await resProfissionais.json();
+  const atendimentos: BackendAtendimento[] = await resAtendimentos.json();
+
+  if (!Array.isArray(profissionais) || profissionais.length === 0) {
+    return [];
+  }
+
+  return profissionais.map((prof) => {
+    const atendimentosDoProfissional = atendimentos.filter(
+      (atendimento) =>
+        atendimento.profissional &&
+        Number(atendimento.profissional.id) === Number(prof.id),
+    );
+
+    const emAtendimento = atendimentosDoProfissional.find(
+      (item) => item.status === "EM_ATENDIMENTO",
+    );
+
+    const aguardando = atendimentosDoProfissional.filter(
+      (item) => item.status !== "EM_ATENDIMENTO",
+    );
+
+    return {
+      profissional: {
+        id: String(prof.id),
+        nome: prof.nome,
+        especialidade: prof.cargo || "Geral",
+        consultorio: `Consultório ${prof.id}`,
+      },
+      pausada: false,
+      emChamada: emAtendimento
+        ? {
+            paciente: {
+              id: String(emAtendimento.id),
+              nome: emAtendimento.paciente?.nome || "Paciente",
+              posicao: 0,
+              chegada: emAtendimento.dataHoraChegada
+                ? new Date(emAtendimento.dataHoraChegada).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "08:00",
+              prioridade: "Normal",
+            },
+            horarioChamada: "00:01",
+            consultorio: `Consultório ${prof.id}`,
+            emAtendimento: true,
+          }
+        : null,
+      pacientes: aguardando.map((item, indice) => ({
+        id: String(item.id),
+        nome: item.paciente?.nome || "Paciente",
+        posicao: item.posicao || indice + 1,
+        chegada: item.dataHoraChegada
+          ? new Date(item.dataHoraChegada).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+          : "08:00",
+        prioridade: "Normal",
+      })),
+    };
+  });
+}
+
+export async function atualizarStatusPaciente(
+  id: string | number,
+  status: string,
+): Promise<void> {
+  const idNumerico =
+    typeof id === "string" ? Number.parseInt(id.replace(/\D/g, ""), 10) : id;
+  if (!idNumerico || Number.isNaN(idNumerico)) return;
+
+  const resposta = await fetch(`${API_URL}/fila/${idNumerico}/status`, {
+    method: "PATCH",
+    headers: obterCabecalhos(),
+    body: JSON.stringify({ status }),
+  });
+  if (!resposta.ok) {
+    throw new Error("Erro ao atualizar status");
+  }
+}
+
+export async function removerPacienteDaFila(
+  id: string | number,
+): Promise<void> {
+  const idNumerico =
+    typeof id === "string" ? Number.parseInt(id.replace(/\D/g, ""), 10) : id;
+  if (!idNumerico || Number.isNaN(idNumerico)) return;
+
+  const resposta = await fetch(`${API_URL}/fila/${idNumerico}/remover`, {
+    method: "PATCH",
+    headers: obterCabecalhos(),
+  });
+  if (!resposta.ok) {
+    throw new Error("Erro ao remover da fila");
+  }
 }
