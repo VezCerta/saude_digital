@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,15 +39,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable
 fun ChangePositionScreen(
-    posicaoAnterior: Int,
-    novaPosicao: Int,
-    especialidade: String,
-    medico: String,
-    horarioAtualizacao: String,
+    viewModel: ChangePositionViewModel,
+    onAcompanharFila: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ChangePositionContent(
+        uiState = uiState,
+        onAcompanharFila = onAcompanharFila,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun ChangePositionContent(
+    uiState: ChangePositionUiState,
     onAcompanharFila: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -132,7 +145,7 @@ fun ChangePositionScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = posicaoAnterior.toString(),
+                            text = uiState.posicaoAnterior.toString(),
                             fontSize = 38.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFB47219)
@@ -177,7 +190,7 @@ fun ChangePositionScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = novaPosicao.toString(),
+                            text = uiState.novaPosicao.toString(),
                             fontSize = 42.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFFB47219)
@@ -211,13 +224,13 @@ fun ChangePositionScreen(
 
                 Column {
                     Text(
-                        text = especialidade,
+                        text = uiState.especialidade,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0F2B26)
                     )
                     Text(
-                        text = medico,
+                        text = uiState.medico,
                         fontSize = 13.sp,
                         color = Color(0xFF866E43)
                     )
@@ -235,7 +248,7 @@ fun ChangePositionScreen(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Atualizado às $horarioAtualizacao",
+                    text = "Atualizado às ${uiState.horarioAtualizacao}",
                     fontSize = 13.sp,
                     color = Color(0xFF866E43)
                 )
@@ -284,21 +297,22 @@ fun ChangePositionScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp)
         )
-   }
+    }
 }
 
 @Preview(showBackground = true, widthDp = 393, heightDp = 800)
 @Composable
-fun ChangePositionScreenPreview() {
+private fun ChangePositionScreenPreview() {
     VezCertaTheme {
-        ChangePositionScreen(
-            posicaoAnterior = 5,
-            novaPosicao = 8,
-            especialidade = "Consulta de Clínica Geral",
-            medico = "Dra. Marina Costa",
-            horarioAtualizacao = "14:32",
+        ChangePositionContent(
+            uiState = ChangePositionUiState(
+                posicaoAnterior = 5,
+                novaPosicao = 8,
+                especialidade = "Consulta de Clínica Geral",
+                medico = "Dra. Marina Costa",
+                horarioAtualizacao = "14:32",
+            ),
             onAcompanharFila = {},
-            modifier = Modifier
         )
     }
 }

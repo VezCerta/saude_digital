@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,21 +25,16 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable
@@ -86,52 +81,65 @@ fun getDoctorIcon(silhouetteColor: Color, stethoscopeColor: Color): ImageVector 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilaScreen(
-    modifier: Modifier = Modifier
+    viewModel: FilaViewModel,
+    modifier: Modifier = Modifier,
+    onSolicitarCancelamento: () -> Unit = {},
 ) {
-    var selectedTabIndex by remember { mutableStateOf(0) }
-    val tabs = listOf("Dra. Cristiane Cardoso", "Dr. Márcio Gomes")
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    val filaDraCristiane = listOf(
-        PacienteFila("Maria Rita", false),
-        PacienteFila("João da Silva", true),
-        PacienteFila("Ana Clara", false),
-        PacienteFila("Carlos Eduardo", false)
+    FilaContent(
+        uiState = uiState,
+        onSelecionarAba = viewModel::mudarFila,
+        onSolicitarCancelamento = onSolicitarCancelamento,
+        onRecarregar = {
+            if (uiState.abas.isEmpty()) {
+                viewModel.carregarAbas()
+            } else {
+                viewModel.mudarFila(uiState.selectedTabIndex)
+            }
+        },
+        modifier = modifier,
     )
+}
 
-    val filaDrMarcio = listOf(
-        PacienteFila("Roberto Alves", false),
-        PacienteFila("Fernanda Costa", false),
-        PacienteFila("João da Silva", true),
-        PacienteFila("Juliana Mendes", false)
-    )
-
-    val filaAtual = if (selectedTabIndex == 0) filaDraCristiane else filaDrMarcio
+@Composable
+fun FilaContent(
+    uiState: FilaUiState,
+    onSelecionarAba: (Int) -> Unit,
+    onSolicitarCancelamento: () -> Unit,
+    onRecarregar: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    val nomesAbas = uiState.nomesAbas
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        PrimaryTabRow(
-            selectedTabIndex = selectedTabIndex,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.primary
-        ) {
-            tabs.forEachIndexed { index, title ->
-                Tab(
-                    selected = selectedTabIndex == index,
-                    onClick = { selectedTabIndex = index },
-                    text = {
-                        Text(
-                            text = title,
-                            color = if (selectedTabIndex == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = if (selectedTabIndex == index) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                )
+        if (nomesAbas.isNotEmpty()) {
+            val safeSelectedIndex = uiState.selectedTabIndex.coerceIn(0, nomesAbas.lastIndex)
+            PrimaryTabRow(
+                selectedTabIndex = safeSelectedIndex,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary
+            ) {
+                nomesAbas.forEachIndexed { index, title ->
+                    val isSelected = safeSelectedIndex == index
+                    Tab(
+                        selected = isSelected,
+                        onClick = { onSelecionarAba(index) },
+                        text = {
+                            Text(
+                                text = title,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                            )
+                        }
+                    )
+                }
             }
         }
 
@@ -159,101 +167,145 @@ fun FilaScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = tabs[selectedTabIndex],
+                    text = uiState.profissionalAtual,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
-                .padding(vertical = 8.dp)
-        ) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Posição",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.width(80.dp)
-                    )
-                    Text(
-                        text = "Nome",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
+        when {
+            uiState.carregando -> {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                )
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
 
-                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                    itemsIndexed(filaAtual) { index, paciente ->
-                        val isUsuario = paciente.isUsuario
-                        val bgColor = if (isUsuario) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+            uiState.erro != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = uiState.erro,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center
+                        )
+                        OutlinedButton(onClick = onRecarregar) {
+                            Text(text = "Tentar novamente")
+                        }
+                    }
+                }
+            }
 
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
+                        .padding(vertical = 8.dp)
+                ) {
+                    Column {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(bgColor)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "${index + 1}º",
+                                text = "Posição",
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.width(80.dp),
-                                color = MaterialTheme.colorScheme.onSurface
+                                modifier = Modifier.width(80.dp)
                             )
                             Text(
-                                text = paciente.nome,
-                                modifier = Modifier.weight(1f),
-                                color = MaterialTheme.colorScheme.onSurface
+                                text = "Nome",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
                             )
-                            if (isUsuario) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "Você",
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
                         }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
                                 .background(MaterialTheme.colorScheme.outlineVariant)
                         )
+
+                        LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                            itemsIndexed(uiState.fila) { index, paciente ->
+                                val isUsuario = paciente.isUsuario
+                                val bgColor =
+                                    if (isUsuario) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(bgColor)
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${index + 1}º",
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.width(80.dp),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = paciente.nome,
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (isUsuario) {
+                                        Box(
+                                            modifier = Modifier
+                                                .background(
+                                                    MaterialTheme.colorScheme.primary,
+                                                    RoundedCornerShape(12.dp)
+                                                )
+                                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = "Você",
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(MaterialTheme.colorScheme.outlineVariant)
+                                )
+                            }
+                        }
                     }
                 }
+
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
-
         OutlinedButton(
-            onClick = { },
+            onClick = onSolicitarCancelamento,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
@@ -274,12 +326,25 @@ fun FilaScreen(
     }
 }
 
-data class PacienteFila(val nome: String, val isUsuario: Boolean)
-
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun FilaScreenPreview() {
     VezCertaTheme {
-        FilaScreen()
+        FilaContent(
+            uiState = FilaUiState(
+                abas = mapOf(
+                    "prof-1" to "Dr. João Silva",
+                    "prof-2" to "Dra. Maria Souza",
+                ),
+                selectedTabIndex = 0,
+                fila = listOf(
+                    PacienteFila(nome = "Ana Paula", isUsuario = false),
+                    PacienteFila(nome = "Carlos Eduardo", isUsuario = true),
+                    PacienteFila(nome = "Mariana Lima", isUsuario = false),
+                ),
+            ),
+            onSelecionarAba = {},
+            onSolicitarCancelamento = {},
+        )
     }
 }
