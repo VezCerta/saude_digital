@@ -1,5 +1,6 @@
 package com.vezcerta.saudedigital.screens.perfil
 
+import com.vezcerta.saudedigital.network.ApiResult
 import com.vezcerta.saudedigital.network.PacienteSessao
 import com.vezcerta.saudedigital.network.SessionStore
 import kotlinx.coroutines.runBlocking
@@ -97,6 +98,6 @@ class PerfilViewModelTest {
             val repository = PerfilRepositoryImpl(sessionStore = fakeSessionStore)
             val resultado = repository.obterPerfil()
 
-            assertEquals(PacienteExemplo, resultado)
+            assertEquals(ApiResult.Sucesso(PacienteExemplo), resultado)
         }
 }

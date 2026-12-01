@@ -27,7 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.vezcerta.saudedigital.ThemeBlue
+import com.vezcerta.saudedigital.ui.theme.ThemeBlue
 import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable
@@ -36,29 +36,14 @@ fun PerfilScreen(
     modifier: Modifier = Modifier,
     onHistoricoClick: () -> Unit = {},
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState: PerfilUiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    PerfilContent(
-        uiState = uiState,
-        onHistoricoClick = onHistoricoClick,
-        onRecarregar = viewModel::recarregar,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun PerfilContent(
-    uiState: PerfilUiState,
-    onHistoricoClick: () -> Unit,
-    onRecarregar: () -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(PerfilCores.Fundo)
     ) {
-        when (uiState) {
+        when (val state = uiState) {
             PerfilUiState.Loading -> CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center),
                 color = ThemeBlue,
@@ -72,12 +57,12 @@ fun PerfilContent(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
-                    text = uiState.errorMessage,
+                    text = state.errorMessage,
                     color = PerfilCores.TextoSecundario,
                     textAlign = TextAlign.Center,
                 )
                 Button(
-                    onClick = onRecarregar,
+                    onClick = viewModel::recarregar,
                     shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ThemeBlue,
@@ -92,7 +77,7 @@ fun PerfilContent(
             }
 
             is PerfilUiState.Success -> PerfilConteudo(
-                paciente = uiState.paciente,
+                paciente = state.paciente,
                 onHistoricoClick = onHistoricoClick,
             )
         }
@@ -135,17 +120,6 @@ private fun PerfilConteudo(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 393, heightDp = 700)
-@Composable
-private fun PerfilScreenPreview() {
-    VezCertaTheme {
-        PerfilContent(
-            uiState = PerfilUiState.Success(PacienteExemplo),
-            onHistoricoClick = {},
         )
     }
 }
