@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vezcerta.saudedigital.NavigationTab
 import com.vezcerta.saudedigital.R
-import com.vezcerta.saudedigital.ThemeBlue
+import com.vezcerta.saudedigital.ui.theme.ThemeBlue
 import com.vezcerta.saudedigital.components.BottomNavigationBar
 import com.vezcerta.saudedigital.components.MainTopAppBar
 import com.vezcerta.saudedigital.screens.unidades.componentes.InfoTable

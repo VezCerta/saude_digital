@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vezcerta.saudedigital.R
-import com.vezcerta.saudedigital.ThemeBlue
+import com.vezcerta.saudedigital.ui.theme.ThemeBlue
 import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable

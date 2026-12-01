@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vezcerta.saudedigital.R
-import com.vezcerta.saudedigital.ThemeBlue
+import com.vezcerta.saudedigital.ui.theme.ThemeBlue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
