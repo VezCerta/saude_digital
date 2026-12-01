@@ -10,6 +10,18 @@ import org.junit.Test
 
 class CadastroViewModelTest {
 
+    private class FakeCadastroRepository(
+        private val resultado: CadastroResult = CadastroResult.Sucesso,
+    ) : CadastroRepository {
+        var ultimoEnvio: CadastroDados? = null
+            private set
+
+        override suspend fun cadastrar(dados: CadastroDados): CadastroResult {
+            ultimoEnvio = dados
+            return resultado
+        }
+    }
+
     @Test
     fun `rejeita nome vazio ou em branco e aceita nome valido`() {
         assertNotNull(CadastroViewModel.validarNome(""))
@@ -55,8 +67,32 @@ class CadastroViewModelTest {
     }
 
     @Test
+    fun `converte CadastroDados para CadastroRequest mapeando cpf para identificador`() {
+        val dados = CadastroDados(
+            nome = "Maria da Silva",
+            cpf = "12345678901",
+            cartaoSus = "123456789012345",
+            email = "maria@exemplo.com",
+            senha = "123456",
+        )
+
+        val request = dados.toRequest()
+
+        assertEquals(
+            CadastroRequest(
+                nome = "Maria da Silva",
+                identificador = "12345678901",
+                cartaoSus = "123456789012345",
+                email = "maria@exemplo.com",
+                senha = "123456",
+            ),
+            request,
+        )
+    }
+
+    @Test
     fun `atualizacao sincrona de campos e limpeza de formulario no viewmodel`() {
-        val viewModel = CadastroViewModel(CadastroRepositoryImpl())
+        val viewModel = CadastroViewModel(FakeCadastroRepository())
 
         viewModel.onNomeChange("Maria da Silva")
         viewModel.onCpfChange("123.456.789-01extra")
@@ -82,8 +118,8 @@ class CadastroViewModelTest {
     }
 
     @Test
-    fun `repository stub retorna sucesso`() = runBlocking {
-        val repository = CadastroRepositoryImpl()
+    fun `fake repository retorna sucesso e registra payload enviado`() = runBlocking {
+        val repository = FakeCadastroRepository(CadastroResult.Sucesso)
         val dados = CadastroDados(
             nome = "Maria da Silva",
             cpf = "12345678901",
@@ -95,5 +131,23 @@ class CadastroViewModelTest {
         val resultado = repository.cadastrar(dados)
 
         assertEquals(CadastroResult.Sucesso, resultado)
+        assertEquals(dados, repository.ultimoEnvio)
+    }
+
+    @Test
+    fun `fake repository propaga erro de conflito`() = runBlocking {
+        val erroEsperado = CadastroResult.Erro("CPF, e-mail ou Cartão SUS já cadastrado")
+        val repository = FakeCadastroRepository(erroEsperado)
+        val dados = CadastroDados(
+            nome = "Maria da Silva",
+            cpf = "12345678901",
+            cartaoSus = "123456789012345",
+            email = "maria@exemplo.com",
+            senha = "123456",
+        )
+
+        val resultado = repository.cadastrar(dados)
+
+        assertEquals(erroEsperado, resultado)
     }
 }
