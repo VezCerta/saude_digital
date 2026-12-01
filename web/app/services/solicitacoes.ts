@@ -1,34 +1,80 @@
 /**
- * Dados provisórios (mock) das solicitações de saída da fila, feitas pelos
- * pacientes e analisadas pelo atendente.
- *
- * O backend (trabalho_ES_backend) ainda não expõe endpoints para isso. Quando
- * existirem, troque `obterSolicitacoesMock` por uma chamada ao cliente de
- * `@/services/api`; a tela não precisa mudar.
+ * Solicitações de saída da fila: pedidos feitos pelos pacientes (no app) que o
+ * atendente aceita pela web. Os dados vêm do backend (rotas
+ * `/solicitacoes-saida`), com o mesmo padrão de `fila.ts` e `consultas.ts`.
  */
 
+import { ApiError } from "@/services/api";
+import {
+  API_URL,
+  obterCabecalhos,
+  validarIdNumerico,
+} from "@/services/fila";
+import { mascararCpf } from "@/utils/mascaras";
 import type { SolicitacaoSaida } from "@/types/solicitacao";
 
 export type { SolicitacaoSaida };
 
-/** Retorna uma cópia nova das solicitações de exemplo. */
-export function obterSolicitacoesMock(): SolicitacaoSaida[] {
-  return [
-    {
-      id: "s-101",
-      nome: "Ana Souza Matias",
-      cpf: "987.654.321-11",
-      horario: "15:10",
-      profissionalId: "ricardo-mendes",
-    },
-    {
-      id: "s-102",
-      nome: "Roberto Oliveira",
-      cpf: "444.222.111-99",
-      horario: "15:30",
-      profissionalId: "ricardo-mendes",
-    },
-  ];
+/** Formato devolvido por `GET /solicitacoes-saida`. */
+interface SolicitacaoBackend {
+  id: number;
+  status: string;
+  horarioSolicitacao?: string;
+  atendimentoId: number;
+  paciente?: { nome?: string; cpf?: string };
+  profissional?: { id: number; nome: string } | null;
+}
+
+/** Transforma a data/hora (ISO) em hh:mm, no horário local de quem está vendo. */
+function formatarHorario(dataHora?: string): string {
+  if (!dataHora) return "--:--";
+  const data = new Date(dataHora);
+  if (Number.isNaN(data.getTime())) return "--:--";
+  const horas = String(data.getHours()).padStart(2, "0");
+  const minutos = String(data.getMinutes()).padStart(2, "0");
+  return `${horas}:${minutos}`;
+}
+
+/** Converte o formato do backend para o que a tela usa. */
+function paraSolicitacao(item: SolicitacaoBackend): SolicitacaoSaida {
+  return {
+    id: String(item.id),
+    nome: item.paciente?.nome ?? "",
+    cpf: mascararCpf(item.paciente?.cpf ?? ""),
+    horario: formatarHorario(item.horarioSolicitacao),
+    profissionalId: item.profissional ? String(item.profissional.id) : "",
+  };
+}
+
+async function requisitar(
+  caminho: string,
+  metodo: "GET" | "PATCH",
+): Promise<Response> {
+  const resposta = await fetch(`${API_URL}${caminho}`, {
+    method: metodo,
+    headers: obterCabecalhos(),
+  });
+  if (!resposta.ok) {
+    throw new ApiError(
+      resposta.status,
+      `Erro na requisição de solicitações de saída (${resposta.status})`,
+    );
+  }
+  return resposta;
+}
+
+/** Solicitações de saída pendentes, da mais antiga para a mais recente. */
+export async function listarSolicitacoes(): Promise<SolicitacaoSaida[]> {
+  const resposta = await requisitar("/solicitacoes-saida", "GET");
+  const dados: unknown = await resposta.json();
+  if (!Array.isArray(dados)) return [];
+  return (dados as SolicitacaoBackend[]).map(paraSolicitacao);
+}
+
+/** Aceita o pedido: o paciente sai da fila e o pedido deixa de ser pendente. */
+export async function aceitarSolicitacao(id: string): Promise<void> {
+  const idNumerico = validarIdNumerico(id);
+  await requisitar(`/solicitacoes-saida/${idNumerico}/aceitar`, "PATCH");
 }
 
 /** Solicitações de um profissional, da mais antiga para a mais recente. */
