@@ -3,13 +3,21 @@ package com.vezcerta.saudedigital.screens.fila
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.vezcerta.saudedigital.network.ApiResult
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class FilaViewModel(
     private val repository: FilaRepository = FilaRepositoryImpl(),
@@ -18,8 +26,15 @@ class FilaViewModel(
     private val _uiState = MutableStateFlow(FilaUiState())
     val uiState: StateFlow<FilaUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<FilaEvent>(Channel.BUFFERED)
+    val events: Flow<FilaEvent> = _events.receiveAsFlow()
+
+    private val ultimasPosicoes = mutableMapOf<Int, Int>()
+
     private var carregarAbasJob: Job? = null
     private var mudarFilaJob: Job? = null
+    private var pollingJob: Job? = null
+    private var cancelamentoJob: Job? = null
 
     init {
         carregarAbas()
@@ -28,53 +43,69 @@ class FilaViewModel(
     fun carregarAbas() {
         carregarAbasJob?.cancel()
         mudarFilaJob?.cancel()
+        pollingJob?.cancel()
         carregarAbasJob = viewModelScope.launch {
             _uiState.update { it.copy(carregando = true, erro = null) }
-            try {
-                val profissionais = repository.obterProfissionais()
-                if (profissionais.isEmpty()) {
+            when (val result = repository.obterProfissionais()) {
+                is ApiResult.Sucesso -> {
+                    val profissionais = result.dados
+                    if (profissionais.isEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                profissionais = emptyList(),
+                                selectedTabIndex = 0,
+                                fila = emptyList(),
+                                minhaPosicao = null,
+                                aFrente = null,
+                                estimativaMinutos = null,
+                                carregando = false,
+                                erro = null,
+                            )
+                        }
+                        return@launch
+                    }
+
+                    val indiceAtual = _uiState.value.selectedTabIndex
+                    val indiceValido = if (indiceAtual in profissionais.indices) indiceAtual else 0
+
                     _uiState.update {
                         it.copy(
-                            abas = emptyMap(),
-                            selectedTabIndex = 0,
-                            fila = emptyList(),
-                            carregando = false,
+                            profissionais = profissionais,
+                            selectedTabIndex = indiceValido,
                             erro = null,
                         )
                     }
-                    return@launch
+                    carregarFilaEEstimativa(
+                        profissional = profissionais[indiceValido],
+                        silencioso = false,
+                    )
                 }
 
-                _uiState.update {
-                    it.copy(
-                        abas = profissionais,
-                        selectedTabIndex = 0,
-                        erro = null,
-                    )
-                }
-                carregarFila(chave = profissionais.keys.first())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _uiState.update {
-                    it.copy(
-                        abas = emptyMap(),
-                        selectedTabIndex = 0,
-                        fila = emptyList(),
-                        carregando = false,
-                        erro = "Não foi possível carregar as filas. Tente novamente.",
-                    )
+                is ApiResult.Erro -> {
+                    _uiState.update {
+                        it.copy(
+                            profissionais = emptyList(),
+                            selectedTabIndex = 0,
+                            fila = emptyList(),
+                            minhaPosicao = null,
+                            aFrente = null,
+                            estimativaMinutos = null,
+                            carregando = false,
+                            erro = result.mensagem,
+                        )
+                    }
                 }
             }
         }
     }
 
     fun mudarFila(index: Int) {
-        val keys = _uiState.value.abas.keys.toList()
-        if (index !in keys.indices) return
+        val profissionais = _uiState.value.profissionais
+        if (index !in profissionais.indices) return
 
-        val key = keys[index]
+        val profissional = profissionais[index]
         mudarFilaJob?.cancel()
+        pollingJob?.cancel()
         mudarFilaJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -83,32 +114,131 @@ class FilaViewModel(
                     erro = null,
                 )
             }
-            carregarFila(chave = key)
+            carregarFilaEEstimativa(
+                profissional = profissional,
+                silencioso = false,
+            )
         }
     }
 
-    private suspend fun carregarFila(chave: String) {
-        try {
-            val filaAtualizada = repository.obterFila(chave)
+    fun atualizarSilenciosamente() {
+        val profissional = _uiState.value.profissionalSelecionado ?: return
+        if (carregarAbasJob?.isActive == true ||
+            mudarFilaJob?.isActive == true ||
+            pollingJob?.isActive == true
+        ) {
+            return
+        }
+
+        pollingJob = viewModelScope.launch {
+            carregarFilaEEstimativa(
+                profissional = profissional,
+                silencioso = true,
+            )
+        }
+    }
+
+    fun abrirDialogCancelamento() {
+        _uiState.update {
+            it.copy(cancelamentoDialog = CancelamentoDialogState.Confirmacao)
+        }
+    }
+
+    fun fecharDialogCancelamento() {
+        cancelamentoJob?.cancel()
+        cancelamentoJob = null
+        _uiState.update {
+            it.copy(cancelamentoDialog = CancelamentoDialogState.Oculto)
+        }
+    }
+
+    fun confirmarCancelamento() {
+        if (cancelamentoJob?.isActive == true) return
+        val profissionalId = _uiState.value.profissionalSelecionado?.id
+
+        cancelamentoJob = viewModelScope.launch {
             _uiState.update {
-                it.copy(
-                    fila = filaAtualizada,
-                    carregando = false,
-                    erro = null,
-                )
+                it.copy(cancelamentoDialog = CancelamentoDialogState.Processando)
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            _uiState.update {
-                it.copy(
-                    fila = emptyList(),
-                    carregando = false,
-                    erro = "Não foi possível carregar a fila. Tente novamente.",
-                )
+            when (val result = repository.solicitarCancelamento(profissionalId)) {
+                is ApiResult.Sucesso -> {
+                    _uiState.update {
+                        it.copy(cancelamentoDialog = CancelamentoDialogState.Confirmado)
+                    }
+                }
+
+                is ApiResult.Erro -> {
+                    _uiState.update {
+                        it.copy(cancelamentoDialog = CancelamentoDialogState.Erro(result.mensagem))
+                    }
+                }
             }
         }
     }
+
+    private suspend fun carregarFilaEEstimativa(
+        profissional: ProfissionalFilaDto,
+        silencioso: Boolean,
+    ) = coroutineScope {
+        val filaDeferred = async { repository.obterFila(profissional.id) }
+        val estimativaDeferred = async { repository.obterEstimativa(profissional.id) }
+
+        val filaResult = filaDeferred.await()
+        val estimativaResult = estimativaDeferred.await()
+
+        when (filaResult) {
+            is ApiResult.Sucesso -> {
+                val filaDados = filaResult.dados
+                val estimativaDados = (estimativaResult as? ApiResult.Sucesso)?.dados
+                val novaPosicao = filaDados.minhaPosicao ?: estimativaDados?.minhaPosicao
+
+                if (novaPosicao != null) {
+                    val anterior = ultimasPosicoes[profissional.id]
+                    if (anterior != null && anterior != novaPosicao) {
+                        _events.trySend(
+                            FilaEvent.PosicaoAlterada(
+                                posicaoAnterior = anterior,
+                                novaPosicao = novaPosicao,
+                                especialidade = profissional.cargo?.takeIf { it.isNotBlank() } ?: "Atendimento",
+                                medico = profissional.nome,
+                                horarioAtualizacao = horaAtualFormatada(),
+                            )
+                        )
+                    }
+                    ultimasPosicoes[profissional.id] = novaPosicao
+                }
+
+                _uiState.update {
+                    it.copy(
+                        fila = filaDados.fila,
+                        minhaPosicao = novaPosicao,
+                        aFrente = estimativaDados?.aFrente ?: novaPosicao?.let { pos -> (pos - 1).coerceAtLeast(0) },
+                        estimativaMinutos = estimativaDados?.estimativaMinutos,
+                        carregando = false,
+                        erro = null,
+                    )
+                }
+            }
+
+            is ApiResult.Erro -> {
+                if (!silencioso) {
+                    _uiState.update {
+                        it.copy(
+                            fila = emptyList(),
+                            minhaPosicao = null,
+                            aFrente = null,
+                            estimativaMinutos = null,
+                            carregando = false,
+                            erro = filaResult.mensagem,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun horaAtualFormatada(): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
     companion object {
         fun factory(
