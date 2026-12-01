@@ -29,20 +29,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vezcerta.saudedigital.ThemeBlue
+import com.vezcerta.saudedigital.ui.theme.ThemeAvatarFundo
+import com.vezcerta.saudedigital.ui.theme.ThemeBackground
+import com.vezcerta.saudedigital.ui.theme.ThemeBlue
+import com.vezcerta.saudedigital.ui.theme.ThemeCardBorder
+import com.vezcerta.saudedigital.ui.theme.ThemeDivider
+import com.vezcerta.saudedigital.ui.theme.ThemeSurface
+import com.vezcerta.saudedigital.ui.theme.ThemeTextPrimary
+import com.vezcerta.saudedigital.ui.theme.ThemeTextSecondary
 
 /**
- * Cores usadas só na tela de perfil (tiradas do protótipo).
- * Ficam aqui para não mexer no tema global do app.
+ * Cores centralizadas para a tela de perfil.
  */
 internal object PerfilCores {
-    val Fundo = Color(0xFFF7F8FF)
-    val Card = Color.White
-    val BordaCard = Color(0xFFDDE3EC)
-    val Divisor = Color(0xFFE6EAF0)
-    val AvatarFundo = Color(0xFFEAF2FF)
-    val TextoPrincipal = Color(0xFF1A1A1A)
-    val TextoSecundario = Color(0xFF6B7280)
+    val Fundo = ThemeBackground
+    val Card = ThemeSurface
+    val BordaCard = ThemeCardBorder
+    val Divisor = ThemeDivider
+    val AvatarFundo = ThemeAvatarFundo
+    val TextoPrincipal = ThemeTextPrimary
+    val TextoSecundario = ThemeTextSecondary
 }
 
 /** Linha do topo: avatar com iniciais, nome, cidade e ícone de histórico. */

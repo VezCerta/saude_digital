@@ -23,9 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vezcerta.saudedigital.ThemeBlue
 import com.vezcerta.saudedigital.screens.login.BannerLogo
 import com.vezcerta.saudedigital.screens.login.BotaoAzul
+import com.vezcerta.saudedigital.ui.theme.ThemeBlue
 import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable

@@ -40,6 +40,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vezcerta.saudedigital.ui.theme.ThemeWarning
+import com.vezcerta.saudedigital.ui.theme.ThemeWarningBackground
+import com.vezcerta.saudedigital.ui.theme.ThemeWarningBorder
+import com.vezcerta.saudedigital.ui.theme.ThemeWarningCard
+import com.vezcerta.saudedigital.ui.theme.ThemeWarningContainer
+import com.vezcerta.saudedigital.ui.theme.ThemeWarningDarkText
+import com.vezcerta.saudedigital.ui.theme.ThemeWarningLightText
+import com.vezcerta.saudedigital.ui.theme.ThemeWarningText
 import com.vezcerta.saudedigital.ui.theme.VezCertaTheme
 
 @Composable
@@ -65,7 +73,7 @@ fun ChangePositionContent(
 ) {
     Column(
         modifier = modifier
-            .background(Color(0xffFFF9E1))
+            .background(ThemeWarningBackground)
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
@@ -78,13 +86,13 @@ fun ChangePositionContent(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFF6E9C7)),
+                    .background(ThemeWarningCard),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Autorenew,
                     contentDescription = null,
-                    tint = Color(0xFFB47219),
+                    tint = ThemeWarning,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -97,13 +105,13 @@ fun ChangePositionContent(
                     text = "Sua posição na fila mudou",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F2B26),
+                    color = ThemeWarningDarkText,
                     lineHeight = 24.sp
                 )
                 Text(
                     text = "Sua posição na fila mudou um pouco, mas ficamos aqui para acompanhar junto com você.",
                     fontSize = 13.sp,
-                    color = Color(0xFF866E43),
+                    color = ThemeWarningText,
                     lineHeight = 18.sp
                 )
             }
@@ -114,7 +122,7 @@ fun ChangePositionContent(
                 .fillMaxWidth()
                 .fillMaxHeight(0.7f)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFFFFF3D3))
+                .background(ThemeWarningContainer)
                 .padding(vertical = 24.dp, horizontal = 16.dp),
             contentAlignment = Alignment.Center
         ) {
@@ -125,8 +133,8 @@ fun ChangePositionContent(
             ) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFFDF5),
-                    border = BorderStroke(1.dp, Color(0xFFEBDAB4)),
+                    color = ThemeWarningLightText,
+                    border = BorderStroke(1.dp, ThemeWarningBorder),
                     modifier = Modifier
                         .fillMaxWidth(0.3f)
                         .aspectRatio(1f)
@@ -140,7 +148,7 @@ fun ChangePositionContent(
                             text = "POSIÇÃO ANTERIOR",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF866E43),
+                            color = ThemeWarningText,
                             letterSpacing = 0.5.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -148,7 +156,7 @@ fun ChangePositionContent(
                             text = uiState.posicaoAnterior.toString(),
                             fontSize = 38.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB47219)
+                            color = ThemeWarning
                         )
                     }
                 }
@@ -157,7 +165,7 @@ fun ChangePositionContent(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFB47219)),
+                        .background(ThemeWarning),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -170,8 +178,8 @@ fun ChangePositionContent(
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFFDF5),
-                    border = BorderStroke(2.dp, Color(0xFFB47219)),
+                    color = ThemeWarningLightText,
+                    border = BorderStroke(2.dp, ThemeWarning),
                     modifier = Modifier
                         .fillMaxWidth(0.4f)
                         .aspectRatio(1f)
@@ -185,7 +193,7 @@ fun ChangePositionContent(
                             text = "NOVA POSIÇÃO",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF866E43),
+                            color = ThemeWarningText,
                             letterSpacing = 0.5.sp
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -193,7 +201,7 @@ fun ChangePositionContent(
                             text = uiState.novaPosicao.toString(),
                             fontSize = 42.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB47219)
+                            color = ThemeWarning
                         )
                     }
                 }
@@ -211,13 +219,13 @@ fun ChangePositionContent(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF6E9C7)),
+                        .background(ThemeWarningCard),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.MedicalServices,
                         contentDescription = null,
-                        tint = Color(0xFF866E43),
+                        tint = ThemeWarningText,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -227,12 +235,12 @@ fun ChangePositionContent(
                         text = uiState.especialidade,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F2B26)
+                        color = ThemeWarningDarkText
                     )
                     Text(
                         text = uiState.medico,
                         fontSize = 13.sp,
-                        color = Color(0xFF866E43)
+                        color = ThemeWarningText
                     )
                 }
             }
@@ -244,13 +252,13 @@ fun ChangePositionContent(
                 Icon(
                     imageVector = Icons.Outlined.AccessTime,
                     contentDescription = null,
-                    tint = Color(0xFF866E43),
+                    tint = ThemeWarningText,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "Atualizado às ${uiState.horarioAtualizacao}",
                     fontSize = 13.sp,
-                    color = Color(0xFF866E43)
+                    color = ThemeWarningText
                 )
             }
         }
@@ -263,7 +271,7 @@ fun ChangePositionContent(
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFB47219),
+                containerColor = ThemeWarning,
                 contentColor = Color.White
             )
         ) {
@@ -290,7 +298,7 @@ fun ChangePositionContent(
         Text(
             text = "Não se preocupe: continuaremos acompanhando sua posição e avisaremos sobre novas atualizações.",
             fontSize = 12.sp,
-            color = Color(0xFF866E43),
+            color = ThemeWarningText,
             textAlign = TextAlign.Center,
             lineHeight = 18.sp,
             modifier = Modifier

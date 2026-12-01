@@ -8,6 +8,22 @@ data class CadastroDados(
     val senha: String,
 )
 
+data class CadastroRequest(
+    val nome: String,
+    val identificador: String,
+    val cartaoSus: String,
+    val email: String,
+    val senha: String,
+)
+
+internal fun CadastroDados.toRequest(): CadastroRequest = CadastroRequest(
+    nome = nome,
+    identificador = cpf,
+    cartaoSus = cartaoSus,
+    email = email,
+    senha = senha,
+)
+
 sealed interface CadastroResult {
     data object Sucesso : CadastroResult
     data class Erro(val mensagem: String) : CadastroResult

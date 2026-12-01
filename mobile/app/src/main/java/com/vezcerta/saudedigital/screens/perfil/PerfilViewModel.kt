@@ -3,12 +3,12 @@ package com.vezcerta.saudedigital.screens.perfil
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.vezcerta.saudedigital.network.ApiResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.coroutines.cancellation.CancellationException
 
 class PerfilViewModel(
     private val repository: PerfilRepository = PerfilRepositoryImpl(),
@@ -27,16 +27,16 @@ class PerfilViewModel(
         carregamentoJob?.cancel()
         carregamentoJob = viewModelScope.launch {
             _uiState.value = PerfilUiState.Loading
-            try {
-                val paciente = repository.obterPerfil()
-                _uiState.value = PerfilUiState.Success(paciente)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.value = PerfilUiState.Error(
-                    errorMessage = e.message?.takeIf { it.isNotBlank() }
-                        ?: "Não foi possível carregar os dados do perfil.",
-                )
+            when (val resultado = repository.obterPerfil()) {
+                is ApiResult.Sucesso -> {
+                    _uiState.value = PerfilUiState.Success(resultado.dados)
+                }
+                is ApiResult.Erro -> {
+                    _uiState.value = PerfilUiState.Error(
+                        errorMessage = resultado.mensagem.takeIf { it.isNotBlank() }
+                            ?: "Não foi possível carregar os dados do perfil.",
+                    )
+                }
             }
         }
     }
