@@ -44,8 +44,8 @@ jobs:
       - name: Dar permissão de execução ao Gradle Wrapper
         run: chmod +x gradlew
 
-      - name: Executar testes unitários
-        run: ./gradlew testDebugUnitTest
+      - name: Executar testes unitários com cobertura (JaCoCo)
+        run: ./gradlew createDebugUnitTestCoverageReport
 
       - name: Gerar APK Debug
         run: ./gradlew assembleDebug
@@ -53,6 +53,22 @@ jobs:
       - name: Android Lint (relatório usado pelo Sonar)
         continue-on-error: true
         run: ./gradlew lintDebug
+
+      - name: Publicar relatórios JUnit (usado pelo Sonar)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mobile-junit-reports
+          path: mobile/app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publicar relatório de cobertura JaCoCo (usado pelo Sonar)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mobile-jacoco-report
+          path: mobile/app/build/reports/coverage/test/debug/report.xml
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publicar relatório do Android Lint
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -94,6 +110,18 @@ jobs:
         with:
           name: mobile-lint-report
           path: mobile/app/build/reports
+
+      - name: Baixar relatórios JUnit
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mobile-junit-reports
+          path: mobile/app/build/test-results/testDebugUnitTest
+
+      - name: Baixar relatório de cobertura JaCoCo
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mobile-jacoco-report
+          path: mobile/app/build/reports/coverage/test/debug
 
       - name: Análise SonarQube Cloud + Quality Gate
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
