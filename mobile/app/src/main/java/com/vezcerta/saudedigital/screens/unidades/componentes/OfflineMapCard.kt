@@ -54,12 +54,12 @@ fun OfflineMapCard(
     latitude: Double,
     longitude: Double,
     modifier: Modifier = Modifier,
-    zoom: Double = 17.0,
+    zoom: Double = 16.5,
 ) {
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .height(250.dp),
+            .height(300.dp),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
@@ -109,7 +109,10 @@ private fun rememberOfflineMapView(
             getMapAsync { mapLibreMap ->
                 mapLibreMap.moveCamera(CameraUpdateFactory.newCameraPosition(initialCamera))
                 val styleJson = carregarEstiloOffline(context, mapFile.absolutePath)
-                mapLibreMap.setStyle(Style.Builder().fromJson(styleJson)) { style ->
+                val styleBuilder = Style.Builder()
+                    .fromJson(styleJson)
+                    .registrarIconesMapa(context)
+                mapLibreMap.setStyle(styleBuilder) { style ->
                     style.adicionarMarcador(context, latitude, longitude)
                     mapLibreMap.moveCamera(CameraUpdateFactory.newCameraPosition(initialCamera))
                 }

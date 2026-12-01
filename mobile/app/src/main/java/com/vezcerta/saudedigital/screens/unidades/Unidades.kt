@@ -114,21 +114,6 @@ fun UnidadesContent(
                     .background(Color(0xFFF8FAFC))
                     .padding(horizontal = 16.dp),
             ) {
-                Text(
-                    text = unidade.nome,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp, bottom = 20.dp),
-                )
-
-                OfflineMapCard(
-                    latitude = unidade.latitude,
-                    longitude = unidade.longitude,
-                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -151,6 +136,13 @@ fun UnidadesContent(
 
                 InfoTable(
                     items = dadosLocalizacao,
+                )
+
+                Spacer(modifier = Modifier.height(32.dp))
+
+                OfflineMapCard(
+                    latitude = unidade.latitude,
+                    longitude = unidade.longitude,
                 )
             }
         }
