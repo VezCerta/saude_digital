@@ -4,95 +4,83 @@
 
 ---
 
-## 📌 Sumário
-- [1. Visão Geral e Estilo Arquitetural](#1-visão-geral-e-estilo-arquitetural)
-- [2. Módulos do Sistema](#2-módulos-do-sistema)
-- [3. Tecnologias Utilizadas (Stack Justificada)](#3-tecnologias-utilizadas-stack-justificada)
-- [4. Estrutura em Monorepo e Camadas dos Clientes](#4-estrutura-em-monorepo-e-camadas-dos-clientes)
 
----
-
-## 1. Visão Geral e Estilo Arquitetural
-
-O sistema **Saude Digital** é organizado em **monorepo** (`VezCerta/saude_digital`) e adota o padrão **Cliente-Servidor em Três Camadas**, separando as interfaces de apresentação (Web e Mobile em **MVVM**), a lógica de negócio via API REST (NestJS) e a camada de persistência de dados:
+**Estilo:** cliente-servidor sobre uma API REST sem estado (stateless). Dois clientes (web e Android) consomem o mesmo **monólito modular** em NestJS, que persiste em um PostgreSQL. Um único deploy de backend, sem microsserviços: para o tamanho da equipe e do domínio, isso mantém a operação simples e ainda separa as responsabilidades por módulo.
 
 ```mermaid
-flowchart TD
-    subgraph Frontend["CAMADA DE FRONT-END"]
-        direction LR
-        Mobile["Módulo Paciente - Mobile (Kotlin + Jetpack Compose + MVVM)"]
-        Web["Módulo Recepção - Web (React + React Router + Tailwind)"]
+flowchart LR
+    subgraph Clientes
+        Web["Web<br/>React Router (SSR)<br/>atendente"]
+        App["App Android<br/>Compose + MVVM<br/>paciente"]
     end
-
-    subgraph Backend["CAMADA DE BACK-END"]
-        direction TB
-        API["Node.js + TypeScript + NestJS"]
-        Auth["Auth & Paciente App (JWT + bcryptjs)"]
-        Fila["Gestão de Fila, Consultas e Pacientes"]
-        Saida["Solicitações de Saída"]
-        API --- Auth
-        API --- Fila
-        API --- Saida
+    subgraph Servidor["Backend (NestJS)"]
+        Guards["Guards JWT<br/>funcionário | paciente"]
+        Mod["Módulos: auth, pacientes, consultas,<br/>fila, solicitações de saída, paciente-app"]
+        Guards --> Mod
     end
-
-    subgraph Persistencia["CAMADA DE PERSISTÊNCIA"]
-        DB[("PostgreSQL Database")]
-    end
-
-    Mobile -->|HTTPS| API
-    Web -->|HTTPS| API
-    Backend -->|TypeORM| DB
+    Web -->|"REST/JSON + Bearer"| Guards
+    App -->|"REST/JSON + Bearer<br/>polling a cada 15 s"| Guards
+    Mod -->|"TypeORM"| DB[("PostgreSQL")]
+    Mod -.->|"firebase-admin (opcional)"| FCM["Firebase<br/>Cloud Messaging"]
+    FCM -.->|push| App
 ```
 
----
+### Backend: monólito modular em camadas
 
-## 2. Módulos do Sistema
+Cada módulo segue **Controller → Service → Repository (TypeORM) → Entity**: o controller cuida de HTTP e Swagger, o service concentra a regra de negócio e o acesso a dados passa por `Repository<T>` injetado. Os módulos são `auth`, `pacientes`, `consultas`, `fila`, `solicitacoes-saida`, `paciente-app` (rotas do app) e `notificacoes`.
 
-O back-end em **NestJS** foi modularizado para simplificar o desenvolvimento independente, os testes automatizados e a manutenibilidade:
+- **Regra de negócio isolada em funções puras** (`fila/ordenacao.ts`): a fila é ordenada por prioridade (urgente, preferencial, normal), com desempate por hora de chegada; quem já foi chamado ou está em atendimento fica no topo e não é ultrapassado. A estimativa de espera é `(posição − 1) × tempo médio do profissional` (padrão de 15 min, RF004). Por serem puras, são testáveis sem banco.
+- **Segurança com "negar por padrão"**: o `AutenticacaoGuard` é global (`APP_GUARD`) e exige token de funcionário em toda rota, exceto uma lista explícita de rotas públicas e as que declaram o próprio guard. O `PacienteAuthGuard` só aceita tokens com `tipo: 'paciente'`. Assim, um token de paciente nunca abre rota de atendente e vice-versa. Senhas com bcrypt; JWT com validade de 8 h.
+- **Privacidade por contrato**: a fila exposta ao paciente devolve só posição, nome e o destaque `voce`; dados pessoais de outros pacientes não saem do servidor.
+- **Notificação é opcional**: o `NotificacaoService` entra no `FilaService` como dependência `@Optional()`. Sem credencial do Firebase, a fila funciona igual, só não há push.
+- **Esquema do banco é explícito**: `synchronize: false` e DDL versionado à mão em `backend/sql/`. Há controle total do esquema, ao custo de não ter migrations automáticas.
 
-### 2.1 Módulo de Autenticação e Perfil (`auth` e `paciente-app`)
-- Gerencia a autenticação dos atendentes da UBS (`POST /auth/login`) e consulta/edição de perfil e senha (`GET /auth/me`, `PATCH /auth/me`, `PATCH /auth/senha`) utilizando **JWT** (`@nestjs/jwt`) e hash de senha com **`bcryptjs`**.
-- Gerencia também o acesso do paciente no aplicativo Android (`POST /paciente/login`, usando CPF ou e-mail, e `GET /paciente/me`), além da redefinição de senha do paciente pelo atendente (`PATCH /pacientes/:id/senha`).
+Modelo de domínio (`Paciente`, `Profissional`, `Atendimento`, `Triagem`, `SolicitacaoSaida`, `Usuario`): [docs/diagrama-de-classes.md](docs/diagrama-de-classes.md).
 
-### 2.2 Módulo de Gestão da Fila (`fila` e `paciente-app`)
-- Lista os profissionais da unidade (`GET /fila/profissionais`) e organiza a fila ativa por profissional e ordem de chegada (`dataHoraChegada: 'ASC'`), considerando atendimentos com status `AGUARDANDO`, `EM_TRIAGEM` e `EM_ATENDIMENTO` (`GET /fila`, `GET /fila/:id`, `POST /fila`).
-- Permite ao atendente atualizar o status (`PATCH /fila/:id/status`) ou remover um paciente da fila marcando-o como `CANCELADO` (`PATCH /fila/:id/remover`).
-- Disponibiliza ao aplicativo do paciente a consulta à fila por profissional (`GET /paciente/fila`), retornando a lista com posição e destaque (`voce: true`) para o paciente autenticado.
+### Web: páginas, componentes e serviços
 
-### 2.3 Módulo de Consultas e Pacientes (`consultas` e `pacientes`)
-- Permite o cadastro e busca de pacientes por nome ou CPF/identificador (`POST /pacientes`, `GET /pacientes`).
-- Gerencia as consultas do dia por profissional (`GET /consultas`, `POST /consultas`) e expõe o histórico de atendimentos ao paciente autenticado no app (`GET /paciente/consultas`).
+```text
+pages/      uma por rota (routes.ts); guardam o estado da tela (useState/useEffect)
+layouts/    AuthLayout e MainLayout (moldura + guarda de sessão)
+components/ ui/ (genéricos) e fila/, perfil/, saidas/ (de domínio)
+services/   acesso HTTP à API; types/ e utils/ de apoio
+```
 
-### 2.4 Módulo de Solicitações de Saída (`solicitacoes-saida`)
-- Recebe pedidos de cancelamento/saída da fila enviados pelo paciente (`POST /paciente/cancelamento`) ou diretamente por atendimento (`POST /solicitacoes-saida`).
-- Permite que o atendente consulte as solicitações pendentes (`GET /solicitacoes-saida`), acompanhe o contador total de pendências (`GET /solicitacoes-saida/total`) e aceite a saída em transação (`PATCH /solicitacoes-saida/:id/aceitar`), marcando a solicitação como `ACEITA` e o atendimento correspondente como `CANCELADO`.
+- A renderização no servidor está ligada (`ssr: true`), por isso qualquer acesso a `window`/`localStorage` é protegido (`typeof window === "undefined"`). O token fica em `localStorage`/`sessionStorage`.
+- Não há store global nem `loader`s: cada página busca seus dados no cliente. É simples e suficiente para o tamanho atual.
+- O `MainLayout` redireciona para o login quando não há token. Isso é só **experiência de uso**; a autorização de verdade é a do backend.
+- **Dívida conhecida:** existem dois estilos de acesso HTTP. `auth` e `perfil` usam `apiClient` (`services/api.ts`); `fila`, `consultas` e `solicitacoes` chamam `fetch` direto com `API_URL`. `fila.ts` e `consultas.ts` ainda carregam dados de exemplo (mock) de antes da integração.
 
----
+### Mobile: MVVM com fluxo unidirecional
 
-## 3. Tecnologias Utilizadas (Stack Justificada)
+```text
+Screen (Composable) ──ação──▶ ViewModel ──▶ Repository ──▶ ApiClient (Ktor) ──▶ API
+        ▲                        │
+        └───── StateFlow<UiState> + Channel<Event> (eventos únicos)
+```
 
-| Camada | Tecnologia | Justificativa Técnica |
-| :--- | :--- | :--- |
-| **Interface Paciente (Celular)** | **Kotlin + Jetpack Compose + Material 3 (Android Nativo)** | Toolkit moderno de UI declarativa para Android. Proporciona alto desempenho nativo, animações fluidas e excelente legibilidade e contraste para o paciente. |
-| **Interface Recepção (Desktop)** | **React 19 + React Router + Vite + Tailwind CSS + TypeScript** | Interface web moderna e responsiva para o computador da recepção, com roteamento estruturado e estilização rápida com Tailwind CSS. |
-| **Back-end (API REST)** | **Node.js + NestJS + TypeScript + Swagger** | Arquitetura modular orientada a controladores e serviços injetáveis, com tipagem estrita em TypeScript e documentação interativa da API via Swagger (`/docs`). |
-| **Autenticação e Segurança** | **JWT (`@nestjs/jwt`) + `bcryptjs`** | Emissão de tokens stateless para separar rotas de funcionários (`JwtAuthGuard`) e pacientes (`PacienteAuthGuard`), com senhas protegidas por hash bcrypt. |
-| **Banco de Dados** | **PostgreSQL** | SGBD relacional robusto, confiável e compatível com transações ACID essenciais para consistência de filas e histórico de atendimentos. |
-| **ORM** | **TypeORM (`@nestjs/typeorm`)** | Mapeamento objeto-relacional integrado ao NestJS para modelagem das entidades e consultas tipadas sobre o esquema SQL do PostgreSQL. |
-| **Testes Automatizados** | **Vitest + Supertest + Testing Library** | Suíte rápida para testes unitários no backend e no frontend web (`vitest`) e testes end-to-end (E2E) das rotas da API. |
+- **View**: `*Screen.kt` só desenha o `UiState` e dispara ações; não tem regra nem acesso a rede.
+- **ViewModel**: dono do estado (`MutableStateFlow<UiState>`), cancela jobs ao recarregar e usa `Channel` para eventos que acontecem uma única vez (como `LoginRealizado` e `PosicaoAlterada`); o que precisa sobreviver a uma recomposição, como o diálogo de cancelamento, fica no `UiState`.
+- **Repository**: interface + implementação, injetada por construtor com valor padrão, o que permite testar a ViewModel com um repositório falso. Falhas de rede/HTTP são convertidas em `ApiResult.Erro` pelo `ApiInterceptor`, então **a camada de dados não lança exceção**.
+- **Rede e sessão**: `ApiClient` (singleton Ktor com Jackson, timeouts e `Authorization` automático) e `SessionManager` (token e dados do paciente em `SharedPreferences`, expostos como `StateFlow`).
+- **Injeção de dependência manual** via `ViewModelProvider.Factory` (`companion object factory`), sem Hilt/Koin: menos peso para um app com poucas telas.
+- **Navegação** por máquina de estados simples (`enum Tela` e `NavigationTab` na `MainActivity`), sem Navigation Compose.
+- **Tempo quase real**: sem WebSocket. A tela da fila atualiza a cada 15 s (polling) e o servidor complementa com push quando configurado.
+- **Mapa offline**: MapLibre com `cidade.mbtiles` embutido no APK, então a tela de unidades não depende de rede nem de chave de API.
 
----
+### Decisões e limitações
 
-## 4. Estrutura em Monorepo e Camadas dos Clientes
+| Decisão | Por quê | Custo |
+| --- | --- | --- |
+| Monólito modular | Equipe pequena, um deploy, módulos já separados | Escala como uma peça só |
+| Polling (15 s) + push, sem WebSocket | Implementação simples e robusta no plano gratuito | Atraso de até 15 s e tráfego extra |
+| JWT sem estado, 8 h, sem refresh | Sem sessão no servidor | Não há logout nem revogação no servidor |
+| Dois tokens e dois guards (funcionário/paciente) | Isolamento claro entre perfis | Sem papéis granulares dentro do atendimento |
+| SQL versionado à mão | Esquema sob controle explícito | Sem migrations automáticas |
+| Token do app em `SharedPreferences` | Simples | Sem criptografia em repouso; candidato a `EncryptedSharedPreferences` |
+| Backend no plano gratuito do Render | Custo zero | Primeira chamada após ociosidade leva ~50 s |
 
-O código-fonte está unificado no repositório [`VezCerta/saude_digital`](https://github.com/VezCerta/saude_digital) em três diretórios principais:
-
-- **`backend/` (Monólito Modular NestJS)**: organizado por módulos de domínio (`auth`, `pacientes`, `consultas`, `fila`, `paciente-app`, `solicitacoes-saida`, `entities`).
-- **`web/` (Painel Web Desktop)**: estruturado em `pages/` (rotas registradas em `routes.ts`), `layouts/` (`AuthLayout.tsx` e `MainLayout.tsx` com verificação de autenticação e redirecionamento para login), `components/`, `services/`, `types/` e `utils/`.
-- **`mobile/` (App Nativo Android — Padrão MVVM)**:
-  - **View (`screens/`, `components/`)**: telas e componentes declarativos em Jetpack Compose (`LoginScreen`, `FilaScreen`, `CadastroScreen`, `ChangePositionScreen`, `Perfil`, `Unidades`).
-  - **ViewModel (`LoginViewModel`, `FilaViewModel`)**: mantém e expõe o estado reativo da interface, isolando a lógica de apresentação do ciclo de vida da UI.
-  - **Model / Data (`*Repository`, `*UiState`, `network/`)**: contratos de estado (`LoginUiState`, `HomeUiState`, `PerfilUiState`), repositórios (`LoginRepository`, `FilaRepository`) e cliente HTTP/gerenciamento de sessão (`ApiClient`, `SessionManager`).
+Detalhes complementares em [docs/arquitetura.md](docs/arquitetura.md).
 
 ---
 

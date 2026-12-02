@@ -1,123 +1,126 @@
-# 🏥 Saude Digital — Sistema de Gestão e Acompanhamento de Filas (UBS)
+# Saúde Digital
 
-> **Solução Web e Mobile para gerenciamento, organização e acompanhamento em tempo real das filas de atendimento da UBS Rosália Mota Almeida — Quixeramobim.**
+Sistema de filas para a **UBS Rosália Mota Almeida (Quixeramobim-CE)**. A recepção gerencia a fila de cada profissional em um painel web; o paciente acompanha a própria posição e pede cancelamento pelo celular, sem precisar ficar perguntando no balcão.
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-VezCerta%2Fsaude__digital-181717?style=flat&logo=github)](https://github.com/VezCerta/saude_digital)
-[![Figma](https://img.shields.io/badge/Figma-Protótipo_Alta_Fidelidade-F24E1E?style=flat&logo=figma)](https://www.figma.com/proto/rKSutBgNt2mCGvUYm8cOHF/Prot%C3%B3tipo-de-Alta-Fidelidade---UBS)
-[![Documento v1.1](https://img.shields.io/badge/Doc-Especificação_de_Requisitos_v1.1-blue?style=flat&logo=adobeacrobatreader)](./Documento%20de%20Especificac%CC%A7a%CC%83o%20de%20Requisitos%20v1.1.pdf)
+[![Requisitos v1.1](https://img.shields.io/badge/Requisitos-v1.1-blue?logo=adobeacrobatreader)](./Documento%20de%20Especificac%CC%A7a%CC%83o%20de%20Requisitos%20v1.1.pdf)
+[![Figma](https://img.shields.io/badge/Figma-protótipo-F24E1E?logo=figma&logoColor=white)](https://www.figma.com/proto/rKSutBgNt2mCGvUYm8cOHF/Prot%C3%B3tipo-de-Alta-Fidelidade---UBS)
+[![API](https://img.shields.io/badge/API-Swagger-85EA2D?logo=swagger&logoColor=black)](https://ubs-backend-90zn.onrender.com/docs)
+[![APK](https://img.shields.io/badge/APK-última%20build-3DDC84?logo=android&logoColor=white)](https://github.com/VezCerta/saude_digital/releases/tag/mobile-latest)
 
----
+## O problema
 
-## 👥 Equipe do Projeto
+Sala de espera cheia, paciente sem saber quanto falta e recepção interrompida o tempo todo para responder "já é a minha vez?". O sistema tira essa pergunta do balcão: a posição na fila e a estimativa de espera ficam no app.
 
-- **Maria Eduarda Spinosa Braga Leandro**
-- **Rian Cristhian Brito da Silva**
-- **Talles André Lopes Lima**
-- **Francisca Issllany de Sousa Braga**
-- **João Luiz Bezerra das Chagas**
+## Como funciona
 
----
+Dois perfis de usuário, uma única API:
 
-## 💡 Sobre o Projeto
+| Perfil | Cliente | O que faz |
+| --- | --- | --- |
+| Atendente / triagem | Web (desktop) | Vê a fila por profissional, cadastra pacientes e consultas, remove paciente da fila, aceita solicitações de saída, edita o próprio perfil |
+| Paciente | App Android | Login por CPF ou e-mail, vê sua posição e quem está à frente (só nomes, sem dados pessoais dos outros), histórico de consultas, solicita cancelamento, cadastro pelo próprio app |
 
-O **Saude Digital** é um sistema projetado para sanar os principais gargalos enfrentados nas salas de espera da atenção básica do SUS, tendo como unidade de validação e implantação a **UBS Rosália Mota Almeida em Quixeramobim**.
+A API também guarda o token FCM do aparelho (`PATCH /paciente/fcm-token`) e envia notificação push via Firebase quando `FIREBASE_SERVICE_ACCOUNT` está configurada.
 
-### ⚠️ O Problema
-- Aglomeração constante e desconforto nas salas de espera da unidade básica.
-- Ansiedade dos pacientes pela falta de visibilidade da sua colocação e da previsão de chamada.
-- Sobrecarga contínua na equipe de recepção e triagem com interrupções frequentes para responder sobre o andamento das filas.
+## Rodando localmente
 
-### ✨ A Solução Proposta
-Uma plataforma unificada em **monorepo** composta por três frentes integradas:
-1. **Backend API (`backend/`)**: API REST em NestJS com persistência no PostgreSQL via TypeORM e autenticação JWT para clientes Web e Mobile.
-2. **Painel Web Desktop para Atendentes (`web/`)**: interface em React + React Router para gestão da fila por profissional, cadastro de pacientes e consultas, registro de chamadas/ausências e gerenciamento de solicitações de saída.
-3. **Aplicativo Nativo Android para Pacientes (`mobile/`)**: aplicativo em Kotlin e Jetpack Compose seguindo o padrão arquitetural **MVVM**, com login, acompanhamento de posição na fila, histórico/unidades e solicitação de cancelamento.
+Requisitos: Node 24, PostgreSQL com permissão para `CREATE EXTENSION pgcrypto`, e para o app, Android Studio com JDK 17+ e um dispositivo ou emulador com Android 11 (API 30) ou superior.
 
----
-
-## 🏗️ Arquitetura do Sistema
-
-O projeto adota uma arquitetura **Cliente-Servidor em 3 Camadas** organizada em um único repositório (`VezCerta/saude_digital`):
-
-### 1. Backend — Monólito Modular (`backend/`)
-- **Stack**: NestJS, TypeScript, TypeORM, PostgreSQL, JWT.
-- **Organização por módulos de domínio** (`backend/src/`):
-  - `auth/` — autenticação e emissão/validação de tokens JWT.
-  - `pacientes/` — cadastro e consulta de pacientes.
-  - `consultas/` — registro e gestão de atendimentos/consultas.
-  - `fila/` — ordenação, prioridades, chamada de próximo, pausa e retomada.
-  - `paciente-app/` — endpoints dedicados ao aplicativo do paciente.
-  - `solicitacoes-saida/` — fluxo de solicitação e aprovação/recusa de cancelamento.
-  - `entities/` — entidades persistidas via TypeORM.
-
-### 2. Frontend Web (`web/`)
-- **Stack**: React, React Router (SSR), TypeScript, Vite, Tailwind CSS.
-- **Organização** (`web/app/`):
-  - `pages/` — páginas de autenticação (`auth/login.tsx`), fila (`fila.tsx`), consultas (`consultas/`), saídas (`saidas.tsx`) e perfil (`perfil.tsx`).
-  - `layouts/` — `AuthLayout.tsx` e `MainLayout.tsx` (incluindo verificação de sessão autenticada e redirecionamento para login).
-  - `components/` — componentes reutilizáveis de UI e domínio (`fila/`, `perfil/`, `saidas/`, `ui/`).
-  - `services/` e `types/` — comunicação HTTP com a API e tipagens compartilhadas.
-
-### 3. Aplicativo Mobile — Padrão MVVM (`mobile/`)
-- **Stack**: Kotlin, Jetpack Compose, Android Lifecycle (`ViewModel`).
-- **Camadas MVVM** (`mobile/app/src/main/java/com/vezcerta/saudedigital/`):
-  - **View (`screens/`, `components/`)**: telas e componentes declarativos em Jetpack Compose (`LoginScreen`, `FilaScreen`, `CadastroScreen`, `ChangePositionScreen`, `Perfil`, `Unidades`) que observam o estado exposto pela ViewModel.
-  - **ViewModel (`LoginViewModel`, `FilaViewModel`)**: gerencia os estados reativos da interface, coordena ações do usuário e isola a lógica de apresentação do ciclo de vida das telas.
-  - **Model / Data (`*Repository`, `*UiState`, `network/`)**: modelos de estado (`LoginUiState`, `HomeUiState`, `PerfilUiState`), repositórios (`LoginRepository`, `FilaRepository`) e camada de rede/sessão (`ApiClient`, `SessionManager`).
-
----
-
-## 📚 Documentação e Diagramas do Projeto
-
-| Documento | Descrição | Principais Tópicos |
-| :--- | :--- | :--- |
-| 📄 **[Requisitos v1.1 (Atual)](./Documento%20de%20Especificac%CC%A7a%CC%83o%20de%20Requisitos%20v1.1.pdf)** | Especificação atualizada de requisitos | • Requisitos funcionais e não funcionais<br>• Regras de negócio atualizadas<br>• Histórico: [Versão v1.0](./Documento%20de%20Especifica%C3%A7%C3%A3o%20de%20Requisitos%20v1.0.pdf) |
-| 🎨 **[Protótipo, Telas e Validação](docs/prototipo-e-interfaces.md)** | Especificação visual e evidências com o cliente | • Links interativos no Figma<br>• Paleta de cores e identidade visual<br>• Telas Mobile e Web<br>• Validação com técnica de enfermagem |
-| 🧩 **[Diagrama de Classes](docs/diagrama-de-classes.md)** | Modelagem estrutural orientada a objetos | • Diagrama atualizado (`00-diagrama-de-classes.png`) e Mermaid<br>• Entidades, atributos, operações e relacionamentos |
-| 🔄 **[Diagramas de Atividades](docs/diagramas-de-atividades.md)** | Modelagem dinâmica dos fluxos em raias (UML) | • 8 fluxos atualizados em `docs/diagramas/diagramas-vezcerta/` (`01` a `08`)<br>• Cadastro, visualização, cancelamento, chamada, pausa e prioridade |
-| 🏗️ **[Arquitetura e Tecnologias](docs/arquitetura.md)** | Decisões arquiteturais e stack técnica | • Modelo Cliente-Servidor em 3 Camadas<br>• Módulos da API REST em NestJS + TypeORM |
-
----
-
-## 📦 Como Clonar e Executar
-
-O código-fonte e a documentação estão centralizados neste **monorepo** (sem necessidade de submódulos Git):
+### 1. Backend
 
 ```bash
-git clone https://github.com/VezCerta/saude_digital.git
-cd saude_digital
+cd backend
+npm ci
+cp .env.example .env        # preencha DB_PASSWORD e adicione JWT_SECRET
 ```
 
----
+O projeto usa `synchronize: false`, então o banco é montado pelos scripts de `backend/sql/`, **nesta ordem**:
 
-## 📂 Estrutura de Diretórios do Repositório
-
-```text
-saude_digital/
-├── Documento de Especificação de Requisitos v1.1.pdf # Especificação de requisitos atual (v1.1)
-├── Documento de Especificação de Requisitos v1.0.pdf # Especificação de requisitos anterior (v1.0)
-├── Protótipo de Alta Fidelidade - UBS/               # Exportações das telas do Figma (mobile/ e web/)
-├── registro de entrevista.jpeg                       # Evidência da validação com a cliente
-├── docs/                                             # Documentação modularizada
-│   ├── arquitetura.md                                # Arquitetura, módulos e stack técnica
-│   ├── diagrama-de-classes.md                        # Diagrama de Classes UML e Mermaid
-│   ├── diagramas-de-atividades.md                    # Diagramas de atividades UML por fluxo
-│   ├── prototipo-e-interfaces.md                     # Telas, cores e validação com o cliente
-│   ├── cores/                                        # Amostras das cores da paleta
-│   └── diagramas/
-│       └── diagramas-vezcerta/                       # Diagramas UML atualizados (.png e .asta)
-│           ├── 00-diagrama-de-classes.png
-│           ├── 01-cadastro-e-adicao-a-fila.png
-│           ├── 02-visualizacao-da-fila.png
-│           ├── 03-solicitar-cancelamento.png
-│           ├── 04-gerenciar-solicitacoes-de-cancelamento.png
-│           ├── 05-gerenciamento-de-fila-e-baixa.png
-│           ├── 06-chamar-proximo-e-registrar-ausencia.png
-│           ├── 07-pausar-e-retomar-a-fila.png
-│           ├── 08-alterar-prioridade.png
-│           └── diagramas-vezcerta.asta
-├── backend/                                          # API REST (NestJS + TypeORM + PostgreSQL)
-├── web/                                              # Painel Web Desktop (React + React Router + Tailwind)
-├── mobile/                                           # App Android Nativo (Kotlin + Jetpack Compose + MVVM)
-└── README.md                                         # Ponto de entrada do repositório
+```bash
+psql -d ubs -f sql/01-estrutura.sql
+psql -d ubs -f sql/02-dados-teste.sql   # troque SENHA_DE_TESTE no arquivo antes de rodar
+psql -d ubs -f sql/03-prioridade-ausencia-pausa.sql
+psql -d ubs -f sql/04-cadastro-estimativa-notificacao.sql
 ```
+
+```bash
+npm run start:dev           # http://localhost:3000, Swagger em /docs
+```
+
+| Variável | Obrigatória | Descrição |
+| --- | --- | --- |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE` | sim | Conexão com o PostgreSQL (padrão `localhost:5432`, usuário `postgres`, banco `ubs`) |
+| `JWT_SECRET` | sim | Chave de assinatura dos tokens; a API não sobe sem ela |
+| `DB_SSL` | não | `false` (padrão), `true` (verifica certificado) ou `no-verify` |
+| `CORS_ORIGINS` | não | Origens extras, separadas por vírgula. `localhost` em qualquer porta já é aceito |
+| `PORT` | não | Padrão `3000` |
+| `FIREBASE_SERVICE_ACCOUNT` | não | Credencial do Firebase (JSON ou base64). Sem ela, o push fica desligado |
+
+### 2. Web
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+Por padrão chama `http://localhost:3000`. Para apontar para outra API, defina `VITE_API_URL` (por exemplo, a de produção).
+
+### 3. Mobile
+
+Abra `mobile/` no Android Studio, ou:
+
+```bash
+cd mobile
+./gradlew assembleDebug
+```
+
+O Gradle precisa achar o SDK: defina `ANDROID_HOME` ou crie `mobile/local.properties` com `sdk.dir=...`.
+
+A URL da API está fixa em `mobile/app/src/main/java/com/vezcerta/saudedigital/network/ApiClient.kt` (`BASE_URL`, hoje a instância do Render). Para testar contra o backend local, troque por `http://10.0.2.2:3000/`.
+
+> A API de produção roda no plano gratuito do Render e "dorme": a primeira chamada depois de um tempo parada pode levar cerca de 50 segundos. Acorde com `GET /fila/profissionais` antes de uma demonstração.
+
+## Testes e qualidade
+
+| Módulo | Testes | Cobertura |
+| --- | --- | --- |
+| backend | `npm test` (unitários), `npm run test:e2e` | `npm run test:cov` |
+| web | `npm test`, `npm run typecheck` | `npm run test:cov` |
+| mobile | `./gradlew :app:testDebugUnitTest` | `./gradlew :app:createDebugUnitTestCoverageReport` (JaCoCo, XML em `app/build/reports/coverage/test/debug/report.xml`) |
+
+No mobile, telas Compose, tema e `MainActivity` ficam fora da métrica de cobertura (`sonar.coverage.exclusions` em `mobile/sonar-project.properties`); a cobertura vale para ViewModels, repositórios, estados e a camada de rede.
+
+## CI/CD
+
+Cada módulo tem seu workflow em `.github/workflows/` (`backend.yml`, `web.yml`, `mobile.yml`), disparado por pull request para `main` quando há mudança no próprio diretório:
+
+1. build e testes com cobertura;
+2. análise no SonarQube Cloud, aguardando o Quality Gate (projetos `VezCerta_saude_digital_{backend,web,mobile}`);
+3. revisão automática de código com Gemini no PR;
+4. ao **mergear** na `main`: backend publica no **Render**, web na **Vercel** e mobile atualiza a release [`mobile-latest`](https://github.com/VezCerta/saude_digital/releases/tag/mobile-latest) com o APK de debug.
+
+O `quality-gate.yml` bloqueia o merge se algum módulo alterado reprovar no Sonar. Os segredos (`SONAR_TOKEN`, hooks de deploy do Render e da Vercel) ficam nos secrets do repositório.
+
+## API
+
+Documentação interativa em `/docs` de qualquer instância. Para um guia por tela (rotas, corpos e respostas de web e app, com exemplos), veja [backend/INTEGRACAO.md](backend/INTEGRACAO.md). Resumo das regras:
+
+- tudo é JSON; exceto os logins (`POST /auth/login`, `POST /paciente/login`) e o cadastro do paciente (`POST /paciente/cadastro`), toda rota exige `Authorization: Bearer <token>`;
+- erro vem como `{ message, error, statusCode }`;
+- o app Android não depende de CORS.
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [Requisitos v1.1](./Documento%20de%20Especificac%CC%A7a%CC%83o%20de%20Requisitos%20v1.1.pdf) | Especificação vigente ([v1.0](./Documento%20de%20Especifica%C3%A7%C3%A3o%20de%20Requisitos%20v1.0.pdf) fica como histórico) |
+| [docs/arquitetura.md](docs/arquitetura.md) | Camadas, módulos e stack |
+| [docs/diagrama-de-classes.md](docs/diagrama-de-classes.md) | Modelo de domínio |
+| [docs/diagramas-de-atividades.md](docs/diagramas-de-atividades.md) | Oito fluxos de atividade em raias (imagens em `docs/diagramas/diagramas-vezcerta/`) |
+| [docs/prototipo-e-interfaces.md](docs/prototipo-e-interfaces.md) | Telas, paleta e validação com a cliente |
+| [backend/INTEGRACAO.md](backend/INTEGRACAO.md) | Guia de integração da API |
+
+## Equipe
+
+Maria Eduarda Spinosa Braga Leandro · Rian Cristhian Brito da Silva · Talles André Lopes Lima · Francisca Issllany de Sousa Braga · João Luiz Bezerra das Chagas
